@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador de líneas de transmisión</title>
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+
+
+<div class="sim-root">
+  <div class="sim-header">
+    <h1 class="sim-title">Simulador de <span>líneas de transmisión</span></h1>
+    <span style="display:flex;gap:8px;align-items:center;">
+      <button class="share-btn" id="shareLinkBtn" type="button" title="Copia un link a esta configuración exacta (geometría, material, frecuencia, carga, generador, acoplamiento...)">🔗 Copiar link de esta configuración</button>
+      <button id="testHeaderBtn" class="test-header-btn" type="button" onclick="toggleTestPanelFromHeader()" style="display:none;">🧪 Tests</button>
+      <span class="sim-version" id="verBadge" onclick="handleVerBadgeClick()" style="cursor:default;user-select:none;" title="v1.22">v1.22</span>
+    </span>
+  </div>
+
+  <div class="sim-grid">
+    <!-- CONTROLES GLOBALES (sidebar fijo) -->
+    <div class="sidebar">
+      <div class="panel">
+        <p class="section-label">Geometría</p>
+        <div class="geo-cards" id="geoCards"></div>
+
+        <div class="z0-lock-box">
+          <label class="z0-lock-toggle">
+            <input type="checkbox" id="z0LockCheck">
+            <span>Fijar Z₀ objetivo (calcular geometría)</span>
+          </label>
+          <div id="z0LockFields" style="display:none;">
+            <div class="field-row">
+              <label><span>Z₀ objetivo</span> <span class="val" id="z0TargetVal">50 Ω</span></label>
+              <input type="range" id="z0TargetSlider" min="10" max="600" step="1">
+            </div>
+            <div class="field-row">
+              <label>Resolver para</label>
+              <select id="z0SolveSelect"></select>
+            </div>
+            <div class="skin-line" id="z0LockNote" style="margin-bottom:10px;"></div>
+          </div>
+        </div>
+
+        <div id="dimFields"></div>
+      </div>
+
+      <div class="panel">
+        <p class="section-label">Materiales</p>
+        <label class="z0-lock-toggle" style="margin-bottom:12px;">
+          <input type="checkbox" id="idealLineCheck">
+          <span>Línea ideal (fuerza R=G=0, sin pérdidas)</span>
+        </label>
+        <div class="field-row">
+          <label><span>Conductor (σ<sub>c</sub>)</span></label>
+          <select id="condSel"></select>
+          <div class="mat-meta" id="condMeta"></div>
+        </div>
+        <div class="field-row">
+          <label><span>Dieléctrico (ε<sub>r</sub>, tan δ)</span></label>
+          <select id="dielSel"></select>
+          <div class="mat-meta" id="dielMeta"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <p class="section-label">Frecuencia de operación</p>
+        <div class="field-row">
+          <label>f <span class="val" id="freqVal">—</span></label>
+          <input type="range" id="freqSlider" min="0" max="100" step="0.01">
+        </div>
+      </div>
+    </div>
+
+    <!-- CONTENIDO POR ETAPA -->
+    <div>
+      <div class="tab-bar" id="tabBar">
+        <div class="tab-group">
+          <span class="tab-group-label">Fundamentos</span>
+          <div class="tab-group-btns">
+            <button class="tab-btn" data-tab="1">1 · L, C, R, G</button>
+            <button class="tab-btn" data-tab="2">2 · γ, Z₀, vₚ</button>
+          </div>
+        </div>
+        <div class="tab-group">
+          <span class="tab-group-label">Onda, carga y circuito completo</span>
+          <div class="tab-group-btns">
+            <button class="tab-btn" data-tab="3">3-4 · Onda y carga</button>
+            <button class="tab-btn" data-tab="5">6 · Generador</button>
+            <button class="tab-btn" data-tab="6">7 · Matriz ABCD</button>
+          </div>
+        </div>
+        <div class="tab-group">
+          <span class="tab-group-label">Acoplamiento de impedancias</span>
+          <div class="tab-group-btns">
+            <button class="tab-btn" data-tab="4">5 · Stub</button>
+            <button class="tab-btn" data-tab="7">8 · Carta de Smith</button>
+          </div>
+        </div>
+        <div class="tab-group">
+          <span class="tab-group-label">Pérdidas y resonancia</span>
+          <div class="tab-group-btns">
+            <button class="tab-btn" data-tab="8">9 · Pérdidas y eficiencia</button>
+            <button class="tab-btn" data-tab="9">10 · Resonancia y Q</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-panel" data-tab="1">
+      <div class="panel">
+        <p class="section-label">Sección transversal y régimen</p>
+        <div class="diagram-wrap">
+          <div class="diagram-box">
+            <svg id="crossSection" viewBox="0 0 280 240" width="100%"></svg>
+            <div class="legend">
+              <span><i class="e-line"></i> campo E</span>
+              <span><i class="h-line"></i> campo H</span>
+            </div>
+          </div>
+          <div class="regime-box">
+            <div class="regime-badge" id="regimeBadge">—</div>
+            <div class="skin-line" id="skinInfo"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <p class="section-label">Parámetros por unidad de longitud</p>
+        <div class="results-grid">
+          <div class="result-card"><div class="sym">L</div><div class="num" id="valL">—</div><div class="unit" id="uL">H/m</div></div>
+          <div class="result-card"><div class="sym">C</div><div class="num" id="valC">—</div><div class="unit" id="uC">F/m</div></div>
+          <div class="result-card"><div class="sym">R</div><div class="num" id="valR">—</div><div class="unit" id="uR">Ω/m</div></div>
+          <div class="result-card g"><div class="sym">G</div><div class="num" id="valG">—</div><div class="unit" id="uG">S/m</div></div>
+        </div>
+
+        <div class="formula-toggle" id="formulaToggle">▸ Ver fórmulas empleadas (Cuadros 2-1 / 2-2 / 2-3)</div>
+        <div class="formula-body" id="formulaBody"></div>
+
+        <div class="chart-wrap">
+          <canvas id="chartRG" height="180"></canvas>
+          <div class="chart-caption">Escala log-log normalizada · línea vertical = frecuencia actual · <span style="color:var(--copper-bright)">■</span> R(f) &nbsp; <span style="color:var(--dielectric)">■</span> G(f)</div>
+        </div>
+      </div>
+      </div>
+
+      <div class="tab-panel" data-tab="2">
+      <div class="panel">
+        <p class="section-label">Parámetros secundarios de la línea</p>
+
+        <div class="subhead">Constante de propagación γ = α + jβ <span class="tag">ec. 2-15 / 2-19</span></div>
+        <div class="complex-grid">
+          <div class="complex-card"><div class="sym">α</div><div class="num" id="valAlpha">—</div><div class="sub" id="uAlpha">Np/m</div></div>
+          <div class="complex-card"><div class="sym">α (dB)</div><div class="num" id="valAlphaDB">—</div><div class="sub">dB/m</div></div>
+          <div class="complex-card"><div class="sym">β</div><div class="num" id="valBeta">—</div><div class="sub">rad/m</div></div>
+          <div class="complex-card"><div class="sym">|γ|</div><div class="num" id="valGammaMag">—</div><div class="sub" id="uGammaMag"></div></div>
+        </div>
+
+        <div class="subhead">Impedancia característica Z₀ <span class="tag">ec. 2-22</span></div>
+        <div class="complex-grid">
+          <div class="complex-card z0 hero"><div class="sym">|Z₀|</div><div class="num" id="valZ0Mag">—</div><div class="sub">Ω</div></div>
+          <div class="complex-card z0"><div class="sym">∠Z₀</div><div class="num" id="valZ0Phase">—</div><div class="sub">grados</div></div>
+          <div class="complex-card z0"><div class="sym">Re(Z₀)</div><div class="num" id="valZ0Re">—</div><div class="sub">Ω</div></div>
+          <div class="complex-card z0"><div class="sym">Im(Z₀)</div><div class="num" id="valZ0Im">—</div><div class="sub">Ω</div></div>
+        </div>
+
+        <div class="subhead">Velocidad de fase y longitud de onda <span class="tag">ec. 2-23 / 2-25</span></div>
+        <div class="complex-grid">
+          <div class="complex-card"><div class="sym">v<sub>p</sub></div><div class="num" id="valVp">—</div><div class="sub">m/s</div></div>
+          <div class="complex-card"><div class="sym">v<sub>p</sub> / c</div><div class="num" id="valVpFrac">—</div><div class="sub">fracción de c</div></div>
+          <div class="complex-card"><div class="sym">λ (medio)</div><div class="num" id="valLambda">—</div><div class="sub" id="uLambda">m</div></div>
+          <div class="complex-card"><div class="sym">λ₀ (espacio libre)</div><div class="num" id="valLambda0">—</div><div class="sub" id="uLambda0">m</div></div>
+        </div>
+
+        <div class="ideal-compare" id="idealCompare"></div>
+
+        <div class="length-row">
+          <div class="field-row" style="margin-bottom:0;">
+            <label>Longitud de la línea <span class="val" id="lengthVal">—</span></label>
+            <input type="range" id="lengthSlider" min="0" max="100" step="0.5">
+          </div>
+          <div class="length-readout" id="delayReadout"></div>
+        </div>
+
+        <div class="chart-wrap">
+          <canvas id="chartSecondary" height="180"></canvas>
+          <div class="chart-caption">Escala log-log normalizada · <span style="color:var(--field-h)">■</span> α(f) &nbsp; <span style="color:var(--amber)">■</span> |Z₀(f)|</div>
+        </div>
+      </div>
+      </div>
+
+      <div class="tab-panel" data-tab="3">
+      <div class="panel">
+        <p class="section-label">Carga Z<sub>L</sub>, reflexión y onda estacionaria</p>
+
+        <div class="load-cards" id="loadCards">
+          <div class="load-card" data-mode="matched" tabindex="0" role="button"><svg class="card-icon" viewBox="0 0 40 20" width="40" height="20"><line x1="2" y1="10" x2="13" y2="10" stroke="currentColor" stroke-width="2"/><rect x="13" y="5" width="14" height="10" fill="none" stroke="currentColor" stroke-width="2"/><line x1="27" y1="10" x2="38" y2="10" stroke="currentColor" stroke-width="2"/></svg>Acoplada<small>Z<sub>L</sub> = Z₀</small></div>
+          <div class="load-card" data-mode="short" tabindex="0" role="button"><svg class="card-icon" viewBox="0 0 40 20" width="40" height="20"><line x1="2" y1="6" x2="30" y2="6" stroke="currentColor" stroke-width="2"/><line x1="2" y1="14" x2="30" y2="14" stroke="currentColor" stroke-width="2"/><line x1="30" y1="3" x2="30" y2="17" stroke="currentColor" stroke-width="2.5"/></svg>Corto circuito<small>Z<sub>L</sub> = 0</small></div>
+          <div class="load-card" data-mode="open" tabindex="0" role="button"><svg class="card-icon" viewBox="0 0 40 20" width="40" height="20"><line x1="2" y1="6" x2="27" y2="6" stroke="currentColor" stroke-width="2"/><line x1="2" y1="14" x2="27" y2="14" stroke="currentColor" stroke-width="2"/><circle cx="31" cy="6" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="31" cy="14" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>Circuito abierto<small>Z<sub>L</sub> → ∞</small></div>
+          <div class="load-card" data-mode="custom" tabindex="0" role="button"><svg class="card-icon" viewBox="0 0 40 20" width="40" height="20"><path d="M2,10 L7,10 L9,4 L13,16 L17,4 L21,16 L23,10 L38,10" fill="none" stroke="currentColor" stroke-width="2"/></svg>Personalizada<small>R<sub>L</sub> + jX<sub>L</sub></small></div>
+        </div>
+
+        <div id="customLoadFields"></div>
+
+        <div class="subhead">Coeficiente de reflexión y ROE <span class="tag">ec. 2-33</span></div>
+        <div class="complex-grid">
+          <div class="complex-card"><div class="sym">|ρ|</div><div class="num" id="valRhoMag">—</div><div class="sub"></div></div>
+          <div class="complex-card"><div class="sym">∠ρ</div><div class="num" id="valRhoPhase">—</div><div class="sub">grados</div></div>
+          <div class="complex-card hero"><div class="sym">ROE (VSWR)</div><div class="num" id="valVSWR">—</div><div class="sub"></div></div>
+          <div class="complex-card"><div class="sym">Z<sub>L</sub></div><div class="num" id="valZL">—</div><div class="sub">Ω</div></div>
+        </div>
+        <div class="chart-caption" id="rhoOverOneNote" style="display:none;"></div>
+
+        <div class="subhead"><span>Impedancia de entrada Z<sub>i</sub> en el generador</span> <span class="tag">ec. 2-34</span></div>
+        <div class="complex-grid">
+          <div class="complex-card z0 hero"><div class="sym">|Z<sub>i</sub>|</div><div class="num" id="valZiMag">—</div><div class="sub">Ω</div></div>
+          <div class="complex-card z0"><div class="sym">∠Z<sub>i</sub></div><div class="num" id="valZiPhase">—</div><div class="sub">grados</div></div>
+          <div class="complex-card z0"><div class="sym">Re(Z<sub>i</sub>)</div><div class="num" id="valZiRe">—</div><div class="sub">Ω</div></div>
+          <div class="complex-card z0"><div class="sym">Im(Z<sub>i</sub>)</div><div class="num" id="valZiIm">—</div><div class="sub">Ω</div></div>
+        </div>
+
+        <div class="subhead">Onda total v(z,t) e i(z,t): incidente + reflejada</div>
+        <div class="wave-controls">
+          <div class="field-row">
+            <label>Amplitud del generador V₀ <span class="val" id="ampVal">—</span></label>
+            <input type="range" id="ampSlider" min="0.5" max="20" step="0.5">
+          </div>
+          <div class="field-row">
+            <label>Velocidad de animación <span class="val" id="speedVal">—</span></label>
+            <input type="range" id="speedSlider" min="0.1" max="3" step="0.1">
+          </div>
+          <button class="play-btn" id="playBtn">⏸ Pausar</button>
+        </div>
+
+        <div class="wave-canvas-box">
+          <canvas id="chartWave" height="260"></canvas>
+        </div>
+
+        <div class="wave-readouts">
+          <div class="result-card"><div class="sym">|V|<sub>máx</sub> (ventana)</div><div class="num" id="valVmax">—</div><div class="unit">V</div></div>
+          <div class="result-card"><div class="sym">|V|<sub>mín</sub> (ventana)</div><div class="num" id="valVmin">—</div><div class="unit">V</div></div>
+          <div class="result-card"><div class="sym">Ventana mostrada</div><div class="num" id="valWindow">—</div><div class="unit"></div></div>
+          <div class="result-card"><div class="sym">Inicio ventana (desde gen.)</div><div class="num" id="valWinDB">—</div><div class="unit">m</div></div>
+        </div>
+
+        <div class="wave-disclaimer">
+          La carga Z<sub>L</sub> está en el <b>borde derecho</b> del gráfico (z = longitud de la línea). Si la línea completa
+          mide muchas longitudes de onda, se muestra sólo el tramo cercano a la carga (≈6λ) para que el patrón de onda
+          estacionaria sea visible — igual que en el Ejercicio 2-6, donde la impedancia se repite cada λ/2. La envolvente
+          punteada ahora es <b>|V(z)|</b> real (con máximos y mínimos), no una simple exponencial: eso es la onda estacionaria.
+          La velocidad de animación en el tiempo sigue desacoplada de la física real, por la misma razón que en la Etapa 3.
+        </div>
+      </div>
+      </div>
+
+      <div class="tab-panel" data-tab="4">
+      <div class="panel">
+        <p class="section-label">Línea sin pérdidas como stub: reactancia de entrada</p>
+
+        <div class="lossless-note" id="losslessNote"></div>
+
+        <div class="load-cards" style="grid-template-columns:repeat(2,1fr);" id="stubCards">
+          <div class="load-card" data-mode="short" tabindex="0" role="button"><svg class="card-icon" viewBox="0 0 40 20" width="40" height="20"><line x1="2" y1="6" x2="30" y2="6" stroke="currentColor" stroke-width="2"/><line x1="2" y1="14" x2="30" y2="14" stroke="currentColor" stroke-width="2"/><line x1="30" y1="3" x2="30" y2="17" stroke="currentColor" stroke-width="2.5"/></svg>Terminado en corto<small>Z<sub>i</sub> = jZ₀ tan βl</small></div>
+          <div class="load-card" data-mode="open" tabindex="0" role="button"><svg class="card-icon" viewBox="0 0 40 20" width="40" height="20"><line x1="2" y1="6" x2="27" y2="6" stroke="currentColor" stroke-width="2"/><line x1="2" y1="14" x2="27" y2="14" stroke="currentColor" stroke-width="2"/><circle cx="31" cy="6" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="31" cy="14" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>Terminado en abierto<small>Z<sub>i</sub> = −jZ₀ cot βl</small></div>
+        </div>
+
+        <div class="field-row">
+          <label>Longitud del stub l (en λ) <span class="val" id="stubLenVal">—</span></label>
+          <input type="range" id="stubLenSlider" min="0" max="150" step="1">
+        </div>
+
+        <div class="diagram-wrap">
+          <div class="stub-diagram-box">
+            <svg id="stubDiagram" viewBox="0 0 260 160" width="100%"></svg>
+          </div>
+          <div class="regime-box">
+            <div class="reactance-type" id="reactanceType">—</div>
+            <div class="complex-grid" style="grid-template-columns:repeat(2,1fr);">
+              <div class="complex-card hero"><div class="sym">X<sub>i</sub></div><div class="num" id="valXi">—</div><div class="sub">Ω</div></div>
+              <div class="complex-card"><div class="sym">Equivalente</div><div class="num" id="valEquiv">—</div><div class="sub" id="uEquiv"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-wrap">
+          <canvas id="chartStub" height="220"></canvas>
+          <div class="region-legend">
+            <span><i style="background:#6FB7E0"></i> tan βl (corto)</span>
+            <span><i style="background:#5EC9C0"></i> −cot βl (abierto)</span>
+            <span><i style="background:#E0B34D"></i> punto actual</span>
+          </div>
+        </div>
+
+        <div class="wave-disclaimer">
+          Esta sección adopta la aproximación de línea <b>sin pérdidas</b> de la sec. 2.8 del libro: Z₀ ≈ √(L/C) y
+          β ≈ ω√(LC), ignorando R y G. Las asíntotas verticales marcan dónde Z<sub>i</sub> pasa de inductiva a capacitiva
+          (cada λ/4). Fijate que un stub en corto de longitud &lt; λ/4 se comporta como inductor, y uno en abierto de
+          igual longitud se comporta como capacitor — exactamente como en la Fig. 2-23 del libro.
+        </div>
+      </div>
+      </div>
+
+      <div class="tab-panel" data-tab="5">
+      <div class="panel">
+        <p class="section-label">El generador: V<sub>g</sub>, Z<sub>g</sub> y reflexiones de vuelta <span class="tag">sec. 2.10</span></p>
+
+        <div class="field-row">
+          <label><span>V<sub>g</sub> — voltaje interno del generador</span> <span class="val" id="genVgVal">—</span></label>
+          <input type="range" id="genVgSlider" min="0.5" max="20" step="0.5">
+        </div>
+
+        <div class="load-cards" id="genCards">
+          <div class="load-card" data-mode="matched" tabindex="0" role="button"><svg class="card-icon" viewBox="0 0 40 20" width="40" height="20"><line x1="2" y1="10" x2="13" y2="10" stroke="currentColor" stroke-width="2"/><rect x="13" y="5" width="14" height="10" fill="none" stroke="currentColor" stroke-width="2"/><line x1="27" y1="10" x2="38" y2="10" stroke="currentColor" stroke-width="2"/></svg>Acoplado<small>Z<sub>g</sub> = Z₀</small></div>
+          <div class="load-card" data-mode="short" tabindex="0" role="button"><svg class="card-icon" viewBox="0 0 40 20" width="40" height="20"><line x1="2" y1="6" x2="30" y2="6" stroke="currentColor" stroke-width="2"/><line x1="2" y1="14" x2="30" y2="14" stroke="currentColor" stroke-width="2"/><line x1="30" y1="3" x2="30" y2="17" stroke="currentColor" stroke-width="2.5"/></svg>Corto circuito<small>Z<sub>g</sub> = 0</small></div>
+          <div class="load-card" data-mode="open" tabindex="0" role="button"><svg class="card-icon" viewBox="0 0 40 20" width="40" height="20"><line x1="2" y1="6" x2="27" y2="6" stroke="currentColor" stroke-width="2"/><line x1="2" y1="14" x2="27" y2="14" stroke="currentColor" stroke-width="2"/><circle cx="31" cy="6" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="31" cy="14" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>Circuito abierto<small>Z<sub>g</sub> → ∞</small></div>
+          <div class="load-card" data-mode="custom" tabindex="0" role="button"><svg class="card-icon" viewBox="0 0 40 20" width="40" height="20"><path d="M2,10 L7,10 L9,4 L13,16 L17,4 L21,16 L23,10 L38,10" fill="none" stroke="currentColor" stroke-width="2"/></svg>Personalizada<small>R<sub>g</sub> + jX<sub>g</sub></small></div>
+        </div>
+
+        <div id="customGenFields"></div>
+
+        <div class="diagram-wrap">
+          <div class="diagram-box" style="flex:0 0 280px;">
+            <svg id="genDiagram" viewBox="0 0 280 150" width="100%"></svg>
+          </div>
+          <div class="regime-box">
+            <div class="reactance-type" id="genBadge">—</div>
+            <div class="skin-line" id="genSummary"></div>
+          </div>
+        </div>
+
+        <div class="subhead">Coeficiente de reflexión en el generador <span class="tag">análogo a ec. 2-33</span></div>
+        <div class="complex-grid">
+          <div class="complex-card"><div class="sym">Z<sub>g</sub></div><div class="num" id="valZg">—</div><div class="sub">Ω</div></div>
+          <div class="complex-card"><div class="sym">|ρ<sub>g</sub>|</div><div class="num" id="valRhoGMag">—</div><div class="sub"></div></div>
+          <div class="complex-card"><div class="sym">∠ρ<sub>g</sub></div><div class="num" id="valRhoGPhase">—</div><div class="sub">grados</div></div>
+          <div class="complex-card hero"><div class="sym">factor por rebote</div><div class="num" id="valRoundTrip">—</div><div class="sub">|ρ|·|ρ<sub>g</sub>|·e<sup>−2αl</sup></div></div>
+        </div>
+
+        <div class="subhead">Voltaje, corriente y potencia entregada a la línea <span class="tag">ec. 2-50 / 2-62</span></div>
+        <div class="complex-grid">
+          <div class="complex-card z0"><div class="sym">|V<sub>i</sub>|</div><div class="num" id="valGenVi">—</div><div class="sub">V</div></div>
+          <div class="complex-card z0"><div class="sym">|I<sub>i</sub>|</div><div class="num" id="valGenIi">—</div><div class="sub">A</div></div>
+          <div class="complex-card z0 hero"><div class="sym">P<sub>i</sub></div><div class="num" id="valGenPi">—</div><div class="sub">entregada a la línea</div></div>
+          <div class="complex-card z0"><div class="sym">P<sub>i</sub> / P<sub>i,ideal</sub></div><div class="num" id="valGenRatio">—</div><div class="sub">vs. Z<sub>g</sub>=Z₀=Z<sub>L</sub></div></div>
+        </div>
+
+        <div class="subhead">Tren de ecos (rebotes sucesivos entre generador y carga)</div>
+        <div class="chart-wrap">
+          <canvas id="chartEcho" height="150"></canvas>
+          <div class="chart-caption">La barra "original" (n=0) es la onda incidente inicial, no un rebote — siempre vale 1 por definición. "Eco n" es la amplitud tras n viajes redondos completos (ida a la carga y vuelta al generador); se atenúan por la pérdida de la línea (e<sup>−2αl</sup> por viaje redondo) y por el desacoplamiento en ambos extremos. Con el generador acoplado (Z<sub>g</sub>≈Z₀) esos ecos caen a ~0 casi de inmediato, como debe ser.</div>
+        </div>
+
+        <div class="wave-disclaimer">
+          La impedancia de entrada Z<sub>i</sub> (Etapa 4) <b>no depende</b> de Z<sub>g</sub> — sólo de Z₀, Z<sub>L</sub> y la longitud de la línea.
+          Z<sub>g</sub> sólo determina cuánta de la V<sub>g</sub> disponible realmente entra a la línea (divisor de tensión V<sub>i</sub>=V<sub>g</sub>·Z<sub>i</sub>/(Z<sub>g</sub>+Z<sub>i</sub>)) y si el eco que
+          vuelve de la carga se vuelve a reflejar hacia ella. En la práctica α nunca es exactamente cero, así que los rebotes se extinguen; además es común
+          diseñar el generador con Z<sub>g</sub>≈Z₀, con lo cual la reflexión de regreso es despreciable y la onda estacionaria total queda bien descrita sólo por
+          los dos términos de la ec. (2-29), como en las Etapas 3-4. La condición ideal para máxima transferencia de potencia es Z<sub>g</sub>=Z₀=Z<sub>L</sub>: allí
+          P<sub>i</sub> es la mitad de la potencia total disponible del generador, y si α≈0, casi toda esa P<sub>i</sub> llega a la carga.
+        </div>
+      </div>
+      </div>
+
+      <div class="tab-panel" data-tab="6">
+      <div class="panel">
+        <p class="section-label">La línea como red de dos puertos <span class="tag">sec. 2.11 / 2.12</span></p>
+
+        <div class="subhead"><span>Matriz de transmisión (A,B,C,D)</span> <span class="tag">ec. 2-65 / 2-66</span></div>
+        <div class="wave-disclaimer">
+          Relaciona las variables de <b>entrada</b> (generador, z=0) con las de <b>salida</b> (carga, z=l):
+          V<sub>i</sub>=A·V<sub>L</sub>+B·I<sub>L</sub>,&nbsp; I<sub>i</sub>=C·V<sub>L</sub>+D·I<sub>L</sub>, con
+          A=cosh(γl), B=Z₀ sinh(γl), C=sinh(γl)/Z₀, D=cosh(γl) — y si α≈0: A=D=cos(βl), B=jZ₀ sin(βl), C=j sin(βl)/Z₀.
+          Siempre AD−BC=1 (red recíproca).
+        </div>
+        <div class="matrix-wrap">
+          <div class="matrix-brackets">
+            <div class="matrix-grid">
+              <div class="matrix-cell"><div class="sym">A</div><div class="num" id="valMatA">—</div></div>
+              <div class="matrix-cell"><div class="sym">B</div><div class="num" id="valMatB">—</div></div>
+              <div class="matrix-cell"><div class="sym">C</div><div class="num" id="valMatC">—</div></div>
+              <div class="matrix-cell"><div class="sym">D</div><div class="num" id="valMatD">—</div></div>
+            </div>
+          </div>
+          <div class="regime-box" style="flex:1;">
+            <div class="reactance-type" id="matBadge">—</div>
+            <div class="skin-line" id="matSummary"></div>
+          </div>
+        </div>
+
+        <div class="subhead"><span>V(z) e I(z) en función de V<sub>i</sub>, I<sub>i</sub></span> <span class="tag">ec. 2-67 a 2-72</span></div>
+        <div class="wave-disclaimer">
+          Con z=0 en el generador (fig. 2-29, mismo origen que la animación de las Etapas 3-4):
+          V(z)=V<sub>i</sub> cosh(γz) − I<sub>i</sub>Z₀ sinh(γz),&nbsp; I(z)=I<sub>i</sub> cosh(γz) − (V<sub>i</sub>/Z₀) sinh(γz).
+          V<sub>i</sub>, I<sub>i</sub> se toman de la Etapa 6 (V<sub>g</sub>, Z<sub>g</sub> → divisor de tensión), así que z=0 debe
+          reproducir esos valores y z=l debe reproducir V<sub>L</sub>=I<sub>L</sub>Z<sub>L</sub> de la Etapa 4 — es la
+          misma física vista desde el otro extremo.
+        </div>
+
+        <div class="field-row">
+          <label><span>Posición z a lo largo de la línea</span> <span class="val" id="abcdZVal">—</span></label>
+          <input type="range" id="abcdZSlider" min="0" max="100" step="1">
+        </div>
+
+        <div class="complex-grid">
+          <div class="complex-card z0"><div class="sym">|V(z)|</div><div class="num" id="valVz">—</div><div class="sub">V</div></div>
+          <div class="complex-card z0"><div class="sym">|I(z)|</div><div class="num" id="valIz">—</div><div class="sub">A</div></div>
+          <div class="complex-card z0"><div class="sym">Z(z) = V(z)/I(z)</div><div class="num" id="valZz">—</div><div class="sub">Ω</div></div>
+          <div class="complex-card z0 hero"><div class="sym">chequeo</div><div class="num" id="valAbcdCheck">—</div><div class="sub" id="valAbcdCheckSub"></div></div>
+        </div>
+
+        <div class="chart-wrap">
+          <canvas id="chartAbcd" height="170"></canvas>
+          <div class="chart-caption">|V(z)| a lo largo de toda la línea, de z=0 (generador) a z=l (carga), calculado con la fórmula de esta etapa — no con el patrón de onda estacionaria de la Etapa 4. El punto marcado es la posición elegida arriba.</div>
+        </div>
+      </div>
+      </div>
+
+      <div class="tab-panel" data-tab="7">
+      <div class="panel">
+        <p class="section-label">La carta de Smith <span class="tag">sec. 2.13</span></p>
+        <div class="wave-disclaimer">
+          Es el plano complejo del coeficiente de reflexión ρ<sub>v</sub>=u+jv, con la impedancia normalizada
+          ẑ=Z/Z₀=r+jx superpuesta como dos familias de círculos (ec. 2-78/2-79): los de <b>r</b> constante tienen
+          centro en [r/(1+r), 0] y radio 1/(1+r) — todos tangentes en el borde derecho (ẑ=∞, circuito abierto);
+          los de <b>x</b> constante tienen centro en [1, 1/x] y radio 1/|x| — arriba del eje si son inductivos,
+          abajo si son capacitivos. Moverse a lo largo de la línea es moverse sobre el círculo de |ρ<sub>v</sub>|
+          constante: en sentido horario hacia el generador, antihorario hacia la carga, una vuelta completa = 0.5λ.
+        </div>
+
+        <div class="smith-toggles">
+          <label><input type="checkbox" id="smithAdmToggle" checked> rejilla de admitancia (ŷ = g+jb)</label>
+          <label><input type="checkbox" id="smithScalesToggle" checked> escalas auxiliares (ROE, pérd. retorno, |Γ|, pérd. desadapt., transmisión)</label>
+          <label><input type="checkbox" id="smithPrintToggle"> modo impresión</label>
+        </div>
+        <div class="smith-wrap">
+          <div class="smith-svg-box">
+            <svg id="smithChart" viewBox="0 0 620 760" width="100%"></svg>
+          </div>
+          <div class="smith-side">
+            <div class="complex-grid" style="grid-template-columns:1fr;">
+              <div class="complex-card"><div class="sym">ẑ<sub>L</sub> (carga, normalizada)</div><div class="num" id="valZhatL">—</div></div>
+              <div class="complex-card"><div class="sym">ρ<sub>v</sub> = |ρ|∠ángulo</div><div class="num" id="valRhoChart">—</div></div>
+              <div class="complex-card"><div class="sym">ẑ<sub>i</sub> (leído tras l/λ vueltas, sin pérdidas)</div><div class="num" id="valZhatI">—</div></div>
+              <div class="complex-card hero"><div class="sym">VSWR (cruce con el eje real)</div><div class="num" id="valSmithVSWR">—</div></div>
+            </div>
+            <div class="skin-line" id="smithNote" style="margin-top:10px;"></div>
+          </div>
+        </div>
+
+        <div class="subhead"><span>Acoplamiento de impedancias</span> <span class="tag">sec. 2.16</span></div>
+        <label class="z0-lock-toggle" style="margin-bottom:10px;">
+          <input type="checkbox" id="stubMatchCheck">
+          <span>Diseñar acoplamiento sobre esta carga</span>
+        </label>
+
+        <div id="stubMatchFields" style="display:none;">
+          <div class="load-cards" id="matchMethodCards">
+            <div class="load-card" data-method="stub" tabindex="0" role="button"><svg class="card-icon" viewBox="0 0 40 20" width="40" height="20"><line x1="2" y1="10" x2="38" y2="10" stroke="currentColor" stroke-width="2"/><line x1="26" y1="10" x2="26" y2="2" stroke="currentColor" stroke-width="2"/></svg>Stub(s)<small>sec. 2.16.2 a 2.16.4</small></div>
+            <div class="load-card" data-method="quarter" tabindex="0" role="button"><svg class="card-icon" viewBox="0 0 40 20" width="40" height="20"><line x1="2" y1="10" x2="14" y2="10" stroke="currentColor" stroke-width="2"/><rect x="14" y="6" width="12" height="8" fill="none" stroke="currentColor" stroke-width="2"/><line x1="26" y1="10" x2="38" y2="10" stroke="currentColor" stroke-width="2"/></svg>Transformador λ/4<small>sec. 2.16.1</small></div>
+          </div>
+
+          <div id="stubMethodFields">
+          <div class="load-cards" id="stubCountCards">
+            <div class="load-card" data-count="1" tabindex="0" role="button"><svg class="card-icon" viewBox="0 0 40 20" width="40" height="20"><line x1="2" y1="10" x2="38" y2="10" stroke="currentColor" stroke-width="2"/><line x1="26" y1="10" x2="26" y2="2" stroke="currentColor" stroke-width="2"/></svg>1 stub<small>resuelve l₁ y L₁</small></div>
+            <div class="load-card" data-count="2" tabindex="0" role="button"><svg class="card-icon" viewBox="0 0 40 20" width="40" height="20"><line x1="2" y1="10" x2="38" y2="10" stroke="currentColor" stroke-width="2"/><line x1="18" y1="10" x2="18" y2="2" stroke="currentColor" stroke-width="2"/><line x1="30" y1="10" x2="30" y2="2" stroke="currentColor" stroke-width="2"/></svg>2 stubs<small>vos elegís d₀,d₁₂ → resuelve L₁,L₂</small></div>
+          </div>
+          <div class="load-cards" id="stubConnCards">
+            <div class="load-card" data-conn="shunt" tabindex="0" role="button"><svg class="card-icon" viewBox="0 0 40 20" width="40" height="20"><line x1="2" y1="6" x2="38" y2="6" stroke="currentColor" stroke-width="2"/><line x1="20" y1="6" x2="20" y2="16" stroke="currentColor" stroke-width="2"/></svg>Paralelo (shunt)<small>admitancias, sec. 2.16.2</small></div>
+            <div class="load-card" data-conn="series" tabindex="0" role="button"><svg class="card-icon" viewBox="0 0 40 20" width="40" height="20"><line x1="2" y1="10" x2="14" y2="10" stroke="currentColor" stroke-width="2"/><rect x="14" y="5" width="12" height="10" fill="none" stroke="currentColor" stroke-width="2"/><line x1="26" y1="10" x2="38" y2="10" stroke="currentColor" stroke-width="2"/></svg>Serie<small>impedancias, dual</small></div>
+          </div>
+          <div class="load-cards" id="stubTermCards">
+            <div class="load-card" data-term="short" tabindex="0" role="button"><svg class="card-icon" viewBox="0 0 40 20" width="40" height="20"><line x1="2" y1="6" x2="30" y2="6" stroke="currentColor" stroke-width="2"/><line x1="2" y1="14" x2="30" y2="14" stroke="currentColor" stroke-width="2"/><line x1="30" y1="3" x2="30" y2="17" stroke="currentColor" stroke-width="2.5"/></svg>Corto circuito<small>como Etapa 5</small></div>
+            <div class="load-card" data-term="open" tabindex="0" role="button"><svg class="card-icon" viewBox="0 0 40 20" width="40" height="20"><line x1="2" y1="6" x2="27" y2="6" stroke="currentColor" stroke-width="2"/><line x1="2" y1="14" x2="27" y2="14" stroke="currentColor" stroke-width="2"/><circle cx="31" cy="6" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="31" cy="14" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>Circuito abierto<small>menos usado en la práctica</small></div>
+          </div>
+
+          <div id="stubOneFields">
+            <div class="field-row">
+              <label>Solución</label>
+              <select id="stubSolutionSelect"><option value="0">Solución A (l₁ más corta)</option><option value="1">Solución B</option></select>
+            </div>
+          </div>
+          <div id="stubTwoFields" style="display:none;">
+            <div class="field-row">
+              <label><span>d₀ — distancia carga → stub 1</span> <span class="val" id="stubD0Val">—</span></label>
+              <input type="range" id="stubD0Slider" min="0" max="50" step="0.5">
+            </div>
+            <div class="field-row">
+              <label><span>d₁₂ — distancia entre stub 1 y stub 2</span> <span class="val" id="stubD12Val">—</span></label>
+              <input type="range" id="stubD12Slider" min="1" max="50" step="0.5">
+            </div>
+          </div>
+          <label class="z0-lock-toggle" style="margin-bottom:10px;">
+            <input type="checkbox" id="stubCompareCheck">
+            <span>Comparar las dos soluciones a la vez en la carta</span>
+          </label>
+          </div>
+
+          <div id="quarterFields" style="display:none;">
+            <div class="wave-disclaimer">
+              Se rota la carga (mismo β de siempre) hasta el primer punto donde la impedancia es puramente
+              real — ahí es donde va el extremo del transformador (ec. 2-100). Con Z<sub>B</sub> real en ese
+              punto, Z<sub>a</sub>=√(Z₀·Z<sub>B</sub>) (ec. 2-99/2-101) es la impedancia característica que
+              necesita el tramo de λ/4 para dejar Z₀ acoplado en A. Hay dos puntos así por vuelta (a 0° y a
+              180°, un máximo y un mínimo de tensión) — elegí cuál.
+            </div>
+            <div class="field-row">
+              <label>Punto de conexión</label>
+              <select id="q4SolutionSelect"><option value="0">Más cercano a la carga</option><option value="1">El otro (media vuelta más lejos)</option></select>
+            </div>
+          </div>
+
+          <div class="complex-grid" id="stubResultsGrid"></div>
+          <div class="wave-disclaimer" id="stubMatchNote"></div>
+          <div id="stubBreakdown"></div>
+          <div class="diagram-wrap" id="stubSchematicWrap" style="margin-top:14px;">
+            <svg id="stubSchematic" viewBox="0 0 440 90" width="100%"></svg>
+          </div>
+        </div>
+      </div>
+      </div>
+
+      <div class="tab-panel" data-tab="8">
+      <div class="panel">
+        <p class="section-label">Pérdidas, eficiencia y la carta de Smith con pérdidas <span class="tag">sec. 2.14 / 2.15</span></p>
+        <div class="wave-disclaimer">
+          Con pérdidas (α≠0), |ρ<sub>v</sub>(z)| ya no es constante: decrece exponencialmente al alejarse de la
+          carga hacia el generador — |ρ(z)|=|ρ<sub>L</sub>|e<sup>−2αz</sup> (ec. 2-83). La fase sigue el mismo β de
+          siempre. Por eso el ROE cambia punto a punto (ec. 2-84), y por eso en la carta de Smith (Etapa 8) la
+          trayectoria real deja de ser un círculo y se vuelve una espiral hacia el centro (ec. 2-91) — quedó
+          agregada directamente ahí, como un tercer punto "E" junto a los ya conocidos "L" e "i".
+        </div>
+
+        <div class="subhead"><span>ROE a lo largo de la línea</span> <span class="tag">ec. 2-84</span></div>
+        <div class="chart-wrap">
+          <canvas id="chartRoeZ" height="150"></canvas>
+          <div class="chart-caption">ROE(z) desde el generador (z=0) hasta la carga (z=l). Con pérdidas, decrece al acercarse al generador — cerca de él la onda estacionaria es casi puramente la onda incidente.</div>
+        </div>
+
+        <div class="subhead"><span>Potencia y eficiencia de transmisión</span> <span class="tag">ec. 2-85 / 2-89 / 2-90</span></div>
+        <div class="complex-grid">
+          <div class="complex-card z0"><div class="sym">P<sub>entrada</sub> (Etapa 6)</div><div class="num" id="valP9Pin">—</div><div class="sub"></div></div>
+          <div class="complex-card z0"><div class="sym">P<sub>carga</sub> (ec. 2-65 inversa)</div><div class="num" id="valP9Pload">—</div><div class="sub"></div></div>
+          <div class="complex-card z0 hero"><div class="sym">Eficiencia η = P<sub>carga</sub>/P<sub>entrada</sub></div><div class="num" id="valP9Eta">—</div><div class="sub"></div></div>
+          <div class="complex-card z0"><div class="sym">Pérdidas de retorno (RL)</div><div class="num" id="valP9RL">—</div><div class="sub">dB, ec. 2-90</div></div>
+        </div>
+        <div class="skin-line" id="valP9Note" style="margin-top:8px;"></div>
+      </div>
+      </div>
+
+      <div class="tab-panel" data-tab="9">
+      <div class="panel">
+        <p class="section-label">Resonancia, factor de calidad y cavidades resonantes <span class="tag">sec. 2.17</span></p>
+        <div class="wave-disclaimer">
+          Un circuito resonante entrega máxima respuesta a la frecuencia donde X<sub>L</sub>=X<sub>C</sub>: f₀=1/(2π√(LC))
+          (ec. 2-109). El factor Q mide qué tan "afilada" es esa resonancia — en serie Q=(1/R)√(L/C) (ec. 2-110,
+          mínima |Z| en resonancia); en paralelo Q=R√(C/L) (ec. 2-111, máxima |Z| en resonancia). Una línea de bajas
+          pérdidas cortocircuitada de longitud impar de λ/4 se comporta exactamente como el RLC paralelo (alta
+          impedancia en resonancia); en circuito abierto, como el RLC serie (baja impedancia) — mismas longitudes,
+          comportamiento dual. Para la línea, Q=β/(2α) (ec. 2-114), sin importar L,C,R explícitos.
+        </div>
+
+        <div class="subhead"><span>Resonador de línea (usa la terminación de la Etapa 5)</span> <span class="tag">ec. 2-113 / 2-114</span></div>
+        <div class="load-cards" id="resonNCards">
+          <div class="load-card" data-n="1" tabindex="0" role="button"><small>l = λ/4</small></div>
+          <div class="load-card" data-n="3" tabindex="0" role="button"><small>l = 3λ/4</small></div>
+          <div class="load-card" data-n="5" tabindex="0" role="button"><small>l = 5λ/4</small></div>
+        </div>
+        <div class="skin-line" id="resonTermNote" style="margin-bottom:10px;"></div>
+
+        <div class="complex-grid">
+          <div class="complex-card"><div class="sym">f₀ (frecuencia actual = resonante)</div><div class="num" id="valResonF0">—</div></div>
+          <div class="complex-card hero"><div class="sym">Q = β/(2α)</div><div class="num" id="valResonQ">—</div></div>
+          <div class="complex-card"><div class="sym">|Z<sub>i</sub>| en resonancia</div><div class="num" id="valResonZi">—</div></div>
+          <div class="complex-card"><div class="sym">Ancho de banda (≈f₀/Q)</div><div class="num" id="valResonBW">—</div></div>
+        </div>
+
+        <div class="chart-wrap">
+          <canvas id="chartResonance" height="170"></canvas>
+          <div class="chart-caption">|Z<sub>i</sub>(f)| a longitud física fija (la resonante a f₀), barriendo la frecuencia alrededor de f₀ — la curva típica de la fig. 2-49 del libro. Cuanto más alto y angosto el pico, mayor el Q.</div>
+        </div>
+      </div>
+      </div>
+
+      <div class="footnote" id="footnote"></div>
+    </div>
+  </div>
+
+  <!-- PANEL DE TESTS (modo desarrollador) — oculto por defecto, se revela con 5 clicks
+       al badge de versión en menos de 2s. El contenido real (testSuite/runAllTests) vive
+       en assets/tests.js, que NO se carga al arrancar la página: recién se inyecta la
+       primera vez que se abre este panel (ver runAllTests() en main.js). -->
+  <div class="test-panel" id="testPanel" style="display:none;">
+    <div class="test-panel-hdr" onclick="toggleTestPanel()">
+      <h3>🧪 Suite de tests <span class="tp-badge" id="tpBadge">—</span></h3>
+      <span id="tpToggleIcon" style="font-size:14px;color:var(--text-dim);">▼</span>
+    </div>
+    <div class="test-panel-body" id="testPanelBody">
+      <div class="test-summary" id="testSummary"></div>
+      <div>
+        <button class="test-run-btn" type="button" onclick="runAllTests()">▶ Ejecutar todos los tests</button>
+        <button class="test-clear-btn" type="button" onclick="clearTestLog()">Limpiar log</button>
+      </div>
+      <div class="test-grid" id="testGrid"></div>
+      <div class="test-log" id="testLog">Presioná "Ejecutar todos los tests" para comenzar...</div>
+    </div>
+  </div>
+</div>
+
+<script src="assets/core-data.js"></script>
+<script src="assets/state-share.js"></script>
+<script src="assets/physics.js"></script>
+<script src="assets/ui-core.js"></script>
+<script src="assets/ui-stub-resonance.js"></script>
+<script src="assets/ui-generator-abcd.js"></script>
+<script src="assets/smith-chart.js"></script>
+<script src="assets/ui-wave-dims.js"></script>
+<script src="assets/charts.js"></script>
+<script src="assets/main.js"></script>
+
+</body>
+</html>

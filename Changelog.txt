@@ -1,0 +1,1210 @@
+CHANGELOG — Simulador de Líneas de Transmisión
+(basado en el Capítulo 2, "Teoría de las líneas de dos conductores",
+Neri Vela — Líneas de transmisión)
+
+================================================================
+v1.0 — Etapa 1: Parámetros primarios L, C, R, G
+================================================================
+archivo: simulador-lineas-etapa1.html
+
+- Selector de geometría: línea bifilar, cable coaxial, placas paralelas.
+- Sliders de dimensiones (radios, separación, espesores) en mm.
+- Tablas de materiales tomadas del libro:
+  · Conductores con su conductividad σ (Tabla 2-1).
+  · Dieléctricos con εr y tan δ (Tabla 2-2).
+- Diagrama de sección transversal a escala, redibujado en vivo, con
+  representación del campo E (líneas sólidas) y H (arcos punteados),
+  al estilo de las Fig. 2-1 / 2-8 / 2-9 / 2-10.
+- Cálculo automático de la profundidad de penetración δ y decisión
+  automática de régimen de baja/alta frecuencia (mismo criterio que
+  el Ejercicio 2-2).
+- Cálculo de L, C, R, G con las fórmulas del Cuadro 2-1 (bifilar),
+  Cuadro 2-2 (coaxial) y Cuadro 2-3 (placas paralelas), con panel
+  desplegable que muestra la fórmula exacta usada en cada caso.
+- Gráfica log-log de R(f) y G(f) con marcador de frecuencia actual.
+- Valores por defecto que reproducen el Ejercicio 2-2 del libro
+  (bifilar, cobre, polietileno, 1 kHz), para validar contra el texto.
+
+================================================================
+v1.2 — Etapa 2: Parámetros secundarios γ, Z₀, vp, λ
+================================================================
+archivo: simulador-lineas-v1.2-etapa2.html
+
+- Aritmética compleja propia (suma, resta, multiplicación, división,
+  raíz) para calcular con precisión:
+  · Constante de propagación γ = α + jβ (ec. 2-15).
+  · Impedancia característica Z₀ compleja (ec. 2-22).
+- α mostrado en Np/m y dB/m, β en rad/m, y |γ|.
+- Z₀ mostrado en magnitud, fase, parte real e imaginaria.
+- Velocidad de fase vp y longitud de onda λ en el medio (ec. 2-23 y
+  2-25), además de λ₀ en espacio libre.
+- Panel de comparación con la línea ideal sin pérdidas (Z₀=√(L/C),
+  vp=c/√εr, ec. 2-24), replicando el análisis del Ejercicio 2-4.
+- Slider de longitud de línea con cálculo de tiempo de retardo
+  td = l/vp (ec. 2-27) y atenuación total en dB.
+- Gráfica log-log de α(f) y |Z₀(f)|.
+
+--- fix (misma versión v1.2) ---
+- Bug de interfaz: al arrastrar cualquier slider de dimensión, la UI
+  reconstruía el propio elemento <input> en cada evento, cortando el
+  gesto de arrastre a mitad de camino.
+- Solución: se separó render() (reconstruye sliders, sólo al cambiar
+  de geometría) de updateAll() (recalcula todo sin tocar el DOM de
+  los controles). Todos los sliders actualizan ahora en vivo, sin
+  cortes.
+
+================================================================
+v1.4 — Etapa 3: Propagación animada de la onda incidente
+================================================================
+archivo: simulador-lineas-v1.4-etapa3.html
+
+- Animación en vivo de v(z,t) e i(z,t) a lo largo de la línea, usando
+  α, β y Z₀ ya calculados en la Etapa 2.
+- Envolvente e^(−αz) (línea punteada), igual que la Fig. 2-14.
+- Corriente i(z,t) desfasada según el ángulo de Z₀ (I = V/Z₀).
+- Marcadores de fase constante que viajan a la velocidad de fase
+  (equivalente al punto B de la Fig. 2-15).
+- Ventana de visualización de ≈6λ cuando la línea completa mide
+  muchas longitudes de onda, para que las oscilaciones sean visibles.
+- Velocidad de animación desacoplada deliberadamente de la física
+  real (con su propio slider) y aclarado así en el panel, ya que la
+  vp real (~10⁸ m/s) no puede animarse a escala.
+- Controles de Play/Pausa y amplitud del generador V₀.
+- Arquitectura reactiva: variable compartida `phys`, actualizada en
+  cada input y leída cuadro a cuadro por un loop independiente de
+  requestAnimationFrame, sin reiniciar la animación.
+
+================================================================
+v1.5 — Etapa 4: Carga arbitraria, reflexión e impedancia de entrada
+================================================================
+archivo: simulador-lineas-v1.5.html
+(primera versión sin "etapa" en el nombre del archivo, a pedido del
+usuario)
+
+- Selector de carga Z_L: acoplada (Z_L=Z₀), corto circuito, circuito
+  abierto, o personalizada (sliders independientes de R_L y X_L).
+- Coeficiente de reflexión ρ (magnitud y fase) y ROE/VSWR (ec. 2-33).
+- Impedancia de entrada Z_i en el generador con la fórmula general
+  (ec. 2-34), validada matemáticamente contra los casos particulares
+  de corto circuito (Z₀·tanh γl, ec. 2-36) y circuito abierto
+  (Z₀·coth γl, ec. 2-40).
+- La onda animada de la Etapa 3 se actualiza para incluir la onda
+  reflejada superpuesta a la incidente
+  (V(z) = V0[e^{-γz} + ρ·e^{-2γl}·e^{γz}]), reduciéndose exactamente
+  al caso de la Etapa 3 cuando ρ=0 (carga acoplada).
+- La envolvente pasa de ser una simple exponencial a ser |V(z)| real,
+  mostrando el patrón de onda estacionaria (máximos y mínimos), igual
+  que en el Ejercicio 2-6.
+- Ventana de visualización anclada al extremo de la carga (borde
+  derecho del gráfico = Z_L), marcado en color cobre.
+
+================================================================
+v1.6 — Etapa 5: Línea sin pérdidas como elemento de circuito (stub)
+================================================================
+archivo: simulador-lineas-v1.6.html
+(se evaluó llamarla v2.0 por cerrar el arco de 5 etapas, pero a
+pedido del usuario se mantuvo la numeración secuencial v1.6)
+
+- Selector de terminación del stub: corto circuito o circuito abierto.
+- Slider de longitud del stub en fracciones de λ (0 a 1.5λ): la
+  reactancia depende sólo de l/λ, no de la frecuencia absoluta
+  (ec. 2-50/2-51/2-52).
+- Aproximación explícita de línea sin pérdidas de la sec. 2.8:
+  Z₀≈√(L/C), β≈ω√(LC), con nota comparativa contra la Z₀ con
+  pérdidas de la Etapa 2 (avisa cuando la aproximación es poco
+  precisa a la frecuencia elegida).
+- Cálculo de tipo de reactancia (inductiva/capacitiva) y su
+  componente equivalente L o C en Henries/Faradios.
+- Diagrama esquemático del stub con su componente equivalente
+  (bobina o capacitor), al estilo de la Fig. 2-23.
+- Gráfica de tan βl / −cot βl superpuestas (Fig. 2-22), con
+  asíntotas, regiones inductiva/capacitiva sombreadas y marcador de
+  la posición actual.
+
+--- rediseño de interfaz (misma versión v1.6) ---
+- Navegación por pestañas: se reemplazó el scroll único y largo por
+  4 pestañas (1 · L,C,R,G / 2 · γ,Z₀,vp / 3-4 · Onda y carga /
+  5 · Stub), mostrando un bloque a la vez.
+- Sidebar de controles globales (geometría, material, frecuencia)
+  fijo (position:sticky), visible sin importar la pestaña o el scroll.
+- Iconos SVG en las tarjetas de carga y de stub, consistentes con el
+  estilo ya usado en las tarjetas de geometría.
+- Jerarquía visual: 4 valores "hero" destacados (|Z₀|, ROE, |Z_i|,
+  X_i) con tipografía más grande, para distinguir el dato clave de
+  cada sección del resto de la grilla de resultados.
+- Accesibilidad: estados de foco visibles (:focus-visible) en
+  tarjetas, botones y sliders; soporte de teclado (Enter/Espacio)
+  para activar tarjetas antes sólo clicleables con mouse; atributos
+  role="button" y tabindex.
+- Optimización: la animación de onda deja de calcular/dibujar cuando
+  su pestaña no está visible (ahorra CPU sin pausar la física).
+
+================================================================
+v1.7 — Fixes de usabilidad y rango de frecuencia extendido
+================================================================
+archivo: simulador-lineas-v1.7.html
+
+- Fix: el sidebar había quedado con max-height + scroll interno tras
+  el rediseño de v1.6, lo que dejaba el panel de "Frecuencia de
+  operación" oculto o recortado sin que el scroll fuera evidente.
+  Se quitó el max-height/overflow, dejando sólo el position:sticky.
+- Rango de frecuencia extendido de 100 Hz–10 GHz (8 décadas) a
+  100 Hz–~900 GHz (~10 décadas), usando Math.log10(900e9) como tope
+  exacto.
+- Las etiquetas de los ejes de frecuencia en ambas gráficas (R/G y
+  α/Z₀) pasaron de estar hardcodeadas a generarse dinámicamente según
+  el rango real configurado, para que un futuro cambio de rango no
+  requiera tocar las gráficas.
+
+================================================================
+v1.8 — Etapa 6: Reflexiones en el generador
+================================================================
+archivo: simulador-lineas-v1.8.html
+(basado en la sección 2.10 del libro, páginas 116-118)
+
+- Nueva pestaña "6 · Generador", que agrega Vg y Zg (Fig. 2-27) sin
+  tocar el motor de física de las Etapas 1-5: Zi (Etapa 4) sigue
+  dependiendo sólo de Z0, ZL y la longitud, tal como aclara el libro.
+- Selector de Zg con las mismas 4 tarjetas que la carga: acoplado
+  (Zg=Z0), corto circuito, circuito abierto, personalizada (Rg+jXg).
+- Slider independiente de Vg (voltaje interno del generador), separado
+  a propósito del V0 usado en la animación de onda de las Etapas 3-4
+  (ese V0 es directamente el coeficiente de la onda incidente; Vg acá
+  es el voltaje de Thevenin de la fuente, antes del divisor con Zi).
+- Coeficiente de reflexión en el generador ρg = (Zg−Z0)/(Zg+Z0),
+  calculado con la misma aritmética compleja que ρ en la carga.
+- Divisor de tensión Vi = Vg·Zi/(Zg+Zi), Ii = Vi/Zi y potencia
+  entregada a la línea Pi = ½Re(Vi·Ii*), comparada contra la potencia
+  ideal Pi,ideal = Vg²/(8Z0) del caso Zg=Z0=ZL descrito en el texto.
+- "Factor por rebote" |ρ|·|ρg|·e^(−2αl): fracción de amplitud que
+  sobrevive un viaje de ida y vuelta completo entre generador y carga,
+  visualizado como un tren de ecos decrecientes (barras), ilustrando
+  por qué las reflexiones múltiples se extinguen en la práctica aunque
+  Zg≠Z0: la atenuación de la línea y/o Zg≈Z0 las hacen despreciables.
+- Diagrama esquemático (estilo Fig. 2-27): fuente Vg, Zg en serie, la
+  línea representada como su Zi equivalente, y ZL al final; con aviso
+  visual "↔ ecos entre extremos" cuando hay desacoplamiento en
+  cualquiera de los dos extremos.
+- Badge de estado: "Generador acoplado — sin reflexión de vuelta" vs.
+  "Generador desacoplado — hay eco de vuelta hacia la carga".
+
+================================================================
+v1.9 — Correcciones reportadas en revisión de la Etapa 6
+================================================================
+archivo: simulador-lineas-v1.9.html
+
+- BUG REAL (no sólo percepción): el tren de ecos de la Etapa 6 quedaba
+  desactualizado al cambiar la carga (Zl) desde la pestaña 3-4, porque
+  esos controles llamaban a refreshLoad() pero no a refreshGen(), que
+  es quien recalcula el factor de rebote |ρ|·|ρg|·e^(−2αl). Se agregó
+  refreshGen() en los dos handlers de carga que faltaban (tarjetas y
+  sliders personalizados de Zl). Antes de esto, con Zg y Zl totalmente
+  desacoplados el simulador podía seguir mostrando "sin ecos".
+- BUG REAL en el gráfico de reactancia del stub (pestaña 5): plotFn()
+  llamaba ctx.beginPath() en cada rama nueva de tan(βl)/−cot(βl) entre
+  asíntotas, pero sólo llamaba ctx.stroke() una vez, al final de todo
+  el bucle. En Canvas, beginPath() descarta el trazo previo, así que
+  sólo la última rama (la más cercana a 1.5λ) llegaba a pintarse; las
+  ramas intermedias se calculaban bien pero nunca se dibujaban. Ahora
+  se hace stroke() al cerrar cada rama.
+- BUG DE LAYOUT: las etiquetas con subíndice (σ_c, ε_r) y la de V_g de
+  la Etapa 6 usaban <label> con display:flex + justify-content:space-
+  between; al no estar el texto envuelto en un único <span>, cada nodo
+  de texto y cada <sub> contaban como ítems de flexbox separados, y
+  space-between los esparcía por todo el ancho de la fila ("Conductor
+  (σ" pegado a la izquierda, "c)" pegado a la derecha). Se envolvió el
+  texto de esas etiquetas en un <span> para que cuente como un único
+  ítem. Aplica también a "capacitiva"/"inductiva" del gráfico del
+  stub, que además se cortaban por estar ancladas con textAlign=
+  'right' a un padding insuficiente — ahora usan textAlign='left' con
+  margen fijo.
+- Techo de frecuencia bajado de 900 GHz a 110 GHz: a 900 GHz λ₀≈0.33mm,
+  más chico que el propio radio/separación de los conductores en las
+  geometrías simuladas, así que el modelo TEM cuasi-estático de líneas
+  de transmisión (el que usa todo este simulador) deja de ser válido
+  mucho antes de llegar ahí. 110 GHz es un límite realista, y además
+  coincide con el límite práctico de conectores coaxiales de precisión
+  (1.0 mm) usados en instrumentación de RF/microondas real.
+
+================================================================
+v1.10 — Etapa 7: Matriz de transmisión ABCD y V(z), I(z)
+================================================================
+archivo: simulador-lineas-v1.10.html
+(basado en las secciones 2.11 y 2.12 del libro, páginas 118-122)
+
+- Nueva pestaña "7 · Matriz ABCD". Se agregaron cCosh()/cSinh() a la
+  aritmética compleja compartida (no existían hasta ahora).
+- Matriz de transmisión (A,B,C,D), ec. 2-65/2-66: A=D=cosh(γl),
+  B=Z0·sinh(γl), C=sinh(γl)/Z0, calculada con el mismo γ, Z0 y l que
+  ya usan las Etapas 2 y 4. Badge que distingue el caso general (con
+  pérdidas) del caso simplificado α≈0 citado explícitamente en el
+  libro.
+- V(z), I(z) en función de las variables de entrada (Vi, Ii), ec.
+  2-67 a 2-72, con el mismo origen z=0 en el generador que ya usa la
+  animación de las Etapas 3-4 (no hizo falta introducir un sistema de
+  coordenadas nuevo). A propósito, Vi e Ii se toman de la Etapa 6
+  (Vg, Zg → divisor de tensión), no del V0 "libre" de la Etapa 3, para
+  que sea la tensión real de un generador concreto la que se propaga.
+- Slider de posición z (0→l) con lectura de V(z), I(z), Z(z)=V(z)/I(z)
+  en cualquier punto, más un gráfico de |V(z)| a lo largo de toda la
+  línea (independiente del gráfico de onda estacionaria de la Etapa 4:
+  éste se calcula desde las variables de entrada, no desde la carga).
+- Autochequeo de consistencia: la ZL recuperada algebraicamente desde
+  Vi,Ii vía la matriz se compara contra la ZL real de la Etapa 4 —
+  deben coincidir siempre (son la misma física por dos caminos
+  distintos). Se verificó numéricamente con Playwright, incluyendo
+  casos con carga y generador ambos desacoplados y reactivos.
+
+================================================================
+v1.11 — Etapa 8: La carta de Smith
+================================================================
+archivo: simulador-lineas-v1.11.html
+(basado en la sección 2.13 del libro, páginas 126-146)
+
+- Nueva pestaña "8 · Carta de Smith". Carta SVG generada dinámicamente:
+  círculos de r constante (ec. 2-78, centro [r/(1+r),0], radio
+  1/(1+r), siempre dentro del círculo unitario) y de x constante
+  (ec. 2-79, centro [1,1/x], radio 1/|x|, recortados con un
+  <clipPath> al círculo unitario porque se salen de él). Eje real y
+  borde exterior remarcados.
+- Punto de carga ẑ_L ("L") tomado directamente de loadPhys.rho de la
+  Etapa 4 — es exactamente el mismo ρ, no una reconstrucción aparte.
+- Punto de entrada ("i"): se mueve sobre el círculo de |ρᵥ| constante
+  rotando en sentido horario (hacia el generador, tal como describe el
+  libro) el ángulo 2βl; el arco se dibuja muestreando puntos sobre el
+  círculo en vez de usar el comando de arco de SVG, para no lidiar con
+  el sweep-flag y la dirección en un plano con el eje v invertido.
+- A propósito, esta etapa usa sólo β (no α) para la rotación,
+  replicando la carta de Smith clásica (que asume línea sin pérdidas,
+  como en todos los ejercicios 2-18 a 2-21 del libro). Si la línea sí
+  tiene pérdidas, se muestra una nota comparando la Zᵢ "leída en la
+  carta" contra la Zᵢ real de la Etapa 4 (que sí incluye α) — la
+  diferencia es precisamente lo que va a explicar la próxima etapa
+  (2.15, donde la trayectoria deja de ser un círculo y se vuelve
+  espiral).
+- VSWR leído en el cruce del círculo de |ρᵥ| con el eje real.
+- Probado con Playwright: carga acoplada (ẑ_L=1, ρ=0, VSWR=1), carga
+  compleja desacoplada (contra los valores ya validados de la Etapa 4),
+  y los casos límite corto/abierto (ρ=∠180°/∠0°, VSWR=∞), sin errores
+  de consola.
+
+================================================================
+v1.12 — Diseño inverso de Z0 + acoplamiento con stubs en la carta de Smith
+================================================================
+archivo: simulador-lineas-v1.12.html
+
+1) DISEÑO INVERSO DE Z0 (pestaña 1 · L,C,R,G)
+- Nuevo panel "Fijar Z0 objetivo" en Geometría. Al activarlo, se elige
+  qué dimensión despejar (según geometría: bifilar → a ó d; coaxial →
+  a ó b; placas → a ó b) invirtiendo la fórmula ideal sin pérdidas
+  Z0=√(L/C) (bifilar: Z0=(η/π)acosh(d/2a); coaxial: Z0=(η/2π)ln(b/a);
+  placas: Z0=η·a/b). La dimensión despejada se recalcula en vivo y su
+  slider queda deshabilitado ("calculada"); la otra sigue libre.
+- Como Z0=√(L/C) es la fórmula sin pérdidas, el Z0 complejo real (que
+  sí incluye R,G) puede diferir un poco del objetivo, sobre todo a
+  frecuencias bajas — se muestra el Z0 resultante y el % de diferencia.
+- Bug propio detectado y corregido en el camino: syncZ0Lock() al
+  principio reemplazaba state.dims[geo] por un objeto nuevo en cada
+  cálculo, lo que rompía las clausuras que ya tenían los sliders
+  montados (mover el parámetro libre dejaba de propagarse). Se corrigió
+  mutando el objeto existente in-place (Object.assign) en vez de
+  reemplazar la referencia.
+
+2) ACOPLAMIENTO CON STUBS EN LA CARTA DE SMITH (pestaña 8, sec. 2.16.2 a 2.16.4)
+- Checkbox "Diseñar acoplamiento con stubs" agrega, sobre la misma
+  carta de la Etapa 8: 1 ó 2 equilibradores reactivos, en paralelo
+  (admitancias, como hace el libro) o en serie (dual por impedancias,
+  generalización no cubierta explícitamente por el libro — se avisa
+  en la UI), cortocircuitados o en circuito abierto.
+- 1 stub: siempre hay 2 soluciones (el círculo de |ρ| constante corta
+  al círculo g=1/r=1 en 2 puntos); selector para elegir cuál. Se
+  resuelven l1 (distancia) y L1 (longitud del stub).
+- 2 stubs: d0 (carga→stub1) y d12 (entre stubs) son configurables por
+  el usuario (igual que en el Ejercicio 2-37 del libro); se resuelven
+  L1 y L2 por intersección de círculos (el círculo g=gB en el punto
+  del stub 1, con el círculo g=1 trasladado hacia la carga por d12).
+  Si los círculos no se cruzan, se avisa que no hay solución con esa
+  combinación de distancias para esa carga (el libro lo menciona
+  explícitamente como limitación del método de 2 stubs).
+- BUG REAL encontrado y corregido durante el desarrollo: al invertir
+  al plano de corriente ρi=-ρv para trabajar en modo "paralelo", el
+  código seguía aplicando la fórmula de admitancia ŷ=(1-Γ)/(1+Γ) sobre
+  ese punto ya invertido, cuando corresponde aplicar siempre la MISMA
+  fórmula (1+Γ)/(1-Γ) una vez posicionado en el plano correcto (esa
+  fórmula da ẑ si Γ=ρv, y da ŷ si Γ=ρi — es la misma forma algebraica).
+  Se detectó porque el resultado no coincidía con el Ejercicio 2-36
+  del libro (Z0=100Ω, ZL=120+j80Ω); tras la corrección, l1=0.2314λ y
+  L1=0.1473λ calculados coinciden con los 0.232λ/0.148λ del libro.
+
+Ambas mejoras fueron pedidas explícitamente por el usuario antes de
+seguir con la Etapa 9, y se armaron reutilizando piezas ya existentes:
+el motor de acoplamiento de stubs comparte círculos y aritmética con
+la carta de Smith de la Etapa 8, y el diseño inverso de Z0 reutiliza
+las mismas fórmulas geométricas de computeBifilar/Coaxial/Placas
+(Etapa 1), sólo que resueltas al revés.
+
+================================================================
+v1.13 — Carta de Smith mejorada + detalle del acoplamiento
+================================================================
+archivo: simulador-lineas-v1.13.html
+
+Pedido explícito del usuario tras revisar el ejercicio: Z0=75Ω,
+ZL=150+j75Ω, 2 stubs en paralelo (CC), d0=0.10λ, d12=0.125λ.
+
+1) LÍNEA IDEAL (nuevo checkbox en Materiales)
+- Fuerza R=G=0 antes de calcular γ,Z0, para comparar 1 a 1 contra
+  cálculos analíticos con línea sin pérdidas, sin tener que buscar
+  materiales/frecuencia que aproximen α≈0.
+
+2) CARTA DE SMITH: grilla más densa y círculos exactos resaltados
+- rVals/xVals pasaron de 7 a 14 valores cada uno (0.2 a 20).
+- Los círculos de x ahora tienen etiqueta (antes sólo los de r la
+  tenían): se calcula dónde cruzan el borde exterior (excluyendo el
+  punto (1,0), que comparten todos los círculos de x) con la misma
+  circleIntersect() del motor de acoplamiento.
+- Nuevo: además de la grilla fija, se dibujan los círculos r y x
+  exactos que pasan por ẐL y por Ẑi, con su valor numérico impreso al
+  lado del punto — ya no hace falta interpolar a ojo entre líneas de
+  grilla (pedido explícito del usuario, que veía Ẑ=2+j1 pero no podía
+  ubicarlo con precisión en la carta anterior).
+
+3) TRAYECTORIA COMPLETA del acoplamiento
+   (antes sólo se veían los puntos sueltos, sin cómo se llega de uno
+   a otro)
+- Arcos de rotación (línea sólida, a lo largo de un círculo |Γ|
+  constante = tramo de línea de transmisión) y "saltos" (línea
+  punteada, a lo largo de un círculo g=cte = lo que aporta cada stub),
+  encadenados: carga → (rota d0) → stub1 (salto) → (rota d12) →
+  stub2 (salto) → centro (acoplado). El salto se calculó muestreando
+  directamente la susceptancia de un extremo a otro
+  (admittanceToGamma), no por ángulo, para no depender de la
+  dirección de barrido del arco.
+- Para "shunt" se marca también el punto ŷL (diametralmente opuesto a
+  L), tal como hace el procedimiento gráfico del libro.
+
+4) COMPARAR LAS DOS SOLUCIONES A LA VEZ (nuevo checkbox)
+- Superpone ambas trayectorias en colores distintos (verde/violeta) y
+  la tabla de resultados pasa a mostrar L1/L2 (o l1/L1) de las dos en
+  paralelo, para elegir a ojo la más conveniente (stubs más cortos,
+  menor ROE intermedio, etc.) — pedido explícito del usuario.
+
+5) TABLA DE DETALLE POR TRAMO
+   (lo que el usuario pidió a mano en el chat: ŷ antes/después de
+   cada stub y ROE de cada tramo)
+- Tabla debajo de los resultados con: carga, antes de cada stub, lo
+  que aporta cada stub, después de cada stub, y el ROE de cada tramo
+  intermedio. Se muestra para ambas soluciones si el comparador está
+  activo.
+
+6) DIAGRAMA ESQUEMÁTICO simple (carga—d0—stub1—d12—stub2—generador)
+   debajo de la tabla, para ubicarse físicamente además de en la
+   carta.
+
+BUG REAL encontrado y corregido en el camino: al activar "comparar
+ambas soluciones" con una carga ya acoplada (|ρ|≈0, matchSingleStub
+devuelve un array vacío porque no hace falta ningún stub), el código
+intentaba leer sols[0].l1/sols[1].l1 sobre un array vacío y crasheaba
+la página entera. Se agregó guarda explícita ("ya está acoplada, no
+hace falta stub") antes de acceder a esos índices.
+
+VALIDACIÓN: se resolvió a mano el ejercicio del usuario (Z0=75Ω,
+ZL=150+j75Ω, d0=0.10λ, d12=0.125λ, shunt+CC) por fuera del simulador
+y se comparó contra la salida real de la UI vía Playwright — coincide
+exactamente en las 2 soluciones, el ŷ de cada tramo y el ROE de cada
+tramo. También se corrigió la resolución de los sliders d0/d12
+(paso 1%→0.5%), porque con paso entero no se podía llegar exactamente
+a 0.125λ (12.5%).
+
+--- correcciones posteriores, misma versión v1.13 ---
+Cinco ajustes hechos sobre esta misma versión sin subir el número,
+porque ninguno agrega contenido nuevo — sólo corrigen o pulen lo ya
+descripto arriba:
+
+a) Contraste de las etiquetas de la grilla. Los números de r, de x y
+   los de 0°/180° usaban #5C7086, un gris-azulado muy cercano en
+   luminancia tanto a las líneas de grilla (#3A4D5F) como al fondo
+   del panel (#1B2A3A) — poco legibles. Se cambiaron a #AEBBC7 (mucho
+   más claro, peso 600 en las cifras de r/x). Verificado leyendo el
+   string SVG generado, no por conteo de píxeles: con fuente de
+   7-8px el antialiasing hace que el conteo de píxeles "puros" no sea
+   representativo.
+
+b) Etiquetas superpuestas cerca de r=1. Con los 14 valores de r (y de
+   x) todos etiquetados, los números se pisaban entre sí cerca de
+   r=1 hacia la derecha, donde los círculos convergen apretados.
+   La grilla se sigue dibujando densa (14 círculos), pero ahora sólo
+   se etiqueta un subconjunto "principal" (0.2, 0.5, 1, 2, 5, 10, 20
+   — el mismo juego que usan las cartas de Smith impresas), y en la
+   zona más apretada (r≥3) las etiquetas se intercalan en dos alturas
+   para no superponerse. Verificado leyendo las coordenadas x/y
+   reales de cada <text> del SVG.
+
+c) Dos bugs reales de geometría y de capas, detectados por el usuario
+   con una captura de pantalla:
+   · BUG 1 (geométrico): la etiqueta de cada círculo de r se ubicaba
+     en el CENTRO del círculo, x=r/(1+r) — una fórmula que da
+     positivo para cualquier r≥0, así que todos los números
+     terminaban del lado derecho del centro, sin importar si r era
+     mayor o menor que 1. Lo correcto es ubicar la etiqueta donde ESE
+     círculo cruza el eje real (excluyendo el punto (1,0), que
+     comparten todos): x=(r-1)/(r+1), que sí es negativo para r<1.
+     Verificado: r=0.2→x=88.3 (izquierda de 195), r=1→x=195.0 (centro
+     exacto), r=5→x=301.7 (derecha).
+   · BUG 2 (orden de capas): el eje real, el borde exterior, las
+     marcas de grados y el punto central se dibujaban DESPUÉS de las
+     etiquetas de r/x en el string del SVG — como en SVG el orden de
+     aparición determina qué queda arriba, esas líneas tapaban parte
+     de los números. Se reordenó todo el dibujo en capas explícitas:
+     (1) todas las líneas y círculos de fondo primero, (2) todas las
+     etiquetas de texto de la grilla recién después (nada las vuelve
+     a tapar), (3) círculo de |ρ| y resaltados exactos, (4)
+     trayectoria y marcadores al final. Verificado leyendo el orden
+     real de los hijos del <svg> con Playwright.
+
+d) Una sola fuente de verdad para ubicar etiquetas. El usuario
+   compartió el HTML de una carta de Smith standalone (tema CRT /
+   fósforo verde) cuyo motor matemático usa una sola función canónica
+   ẑ→Γ para ubicar absolutamente todas las etiquetas, nunca una
+   fórmula derivada a mano por separado para cada caso — con el
+   comentario "eso fue justo lo que causó el bug anterior" (coincide
+   con el bug real de (c)). Se adoptó el mismo principio: las
+   etiquetas de r y de x ahora se calculan con la misma zToGamma(r,x)
+   (alias de la admittanceToGamma ya existente, misma álgebra
+   (y-1)/(y+1) aplicada a z=r+jx en vez de a ŷ), en lugar de la
+   fórmula (r-1)/(r+1) derivada a mano para r, y en lugar de
+   circleIntersect() para x (el punto donde el círculo de x cruza el
+   borde exterior es simplemente zToGamma(0,x): con r=0 la carga es
+   puramente reactiva, y eso siempre cae exactamente sobre |Γ|=1 —
+   más simple, y con una sola fuente de verdad). Se verificó que las
+   posiciones no cambiaron ni un pixel respecto de antes del
+   refactor (mismo resultado, código más robusto). No se adoptó el
+   tema visual CRT del archivo de referencia en ese momento, para no
+   romper la consistencia con el resto del simulador — decisión que
+   se revierte, de forma acotada, en v1.14 (ver más abajo).
+
+e) Jerarquía visual de la grilla. El usuario reportó que la carta "se
+   sigue viendo muy inexacta", sin adjuntar captura. Antes de tocar
+   nada se auditó la geometría: se extrajeron del SVG real los
+   círculos resaltados de ẐL y Ẑi, y se verificó matemáticamente que
+   los marcadores L/i caen exactamente sobre sus propios círculos
+   (diferencia menor a 0.005 px, redondeo de toFixed) — la geometría
+   ya era exacta. El problema era de jerarquía visual: todas las
+   líneas de la grilla tenían el mismo peso y color, sin ningún punto
+   de referencia fuerte donde anclar la lectura (a diferencia del
+   archivo de referencia del usuario, que sí resalta r=1/x=1). Se
+   agregó jerarquía de 3 niveles: r=1 y x=1 remarcados (grosor 2,
+   color más claro) como referencia principal; los valores con
+   etiqueta, peso medio; el resto de la grilla, fino y tenue de
+   fondo. También se cambió el punteado muy fino (1,2.5) de los
+   círculos exactos resaltados de ẐL/Ẑi por un guionado más grueso y
+   espaciado (6,3), que se lee como línea propia en vez de mezclarse
+   con la grilla de fondo.
+
+================================================================
+v1.14 — La carta de Smith del simulador adopta el motor y el diseño
+         del artefacto standalone
+================================================================
+archivo: simulador-lineas-v1.14.html
+
+Pedido explícito del usuario: llevar a esta carta las mejoras hechas
+en paralelo sobre el artefacto standalone (fuera del simulador) y
+acercar el diseño lo más posible al de ese artefacto.
+
+1) TEMA VISUAL "INSTRUMENTO RF", CON ALCANCE LIMITADO A LA CARTA
+- Se adopta la paleta fósforo/CRT del artefacto standalone (verde
+  para resistencia, ámbar para reactancia, celeste para admitancia),
+  pero declarada como variables CSS con prefijo --sm-* y aplicada
+  únicamente dentro de .smith-svg-box. El resto del simulador
+  conserva su paleta cobre/pizarra habitual. Esto revierte, de forma
+  acotada, la decisión tomada en v1.13(d) de no adoptar el tema CRT
+  "para no romper la consistencia con el resto del simulador": ahora
+  que se pidió explícitamente, se aplica, pero limitado a la propia
+  carta en vez de reskinear toda la aplicación.
+- Donde tenía sentido, se reutilizaron colores que el simulador ya
+  usa con un significado semántico propio: --amber para WTG y
+  --dielectric para WTL, en vez de introducir tonos nuevos sin
+  relación con el resto de la app.
+
+2) GRILLA MÁS DENSA, ALINEADA AL ARTEFACTO STANDALONE
+- rVals/xVals pasan de 14 valores (0.2 a 20) a los mismos 13 valores
+  por familia que usa el artefacto standalone (0.2, 0.4, 0.6, 0.8, 1,
+  1.5, 2, 3, 4, 5, 10, 20, 50).
+- Distinción por trazo, no sólo por color (accesibilidad para
+  daltonismo): resistencia sólida, reactancia con guion fino,
+  conductancia punteada, susceptancia guion-punto.
+
+3) REJILLA DE ADMITANCIA (ŷ = g+jb), NUEVA Y TOGGLEABLE
+- Misma rejilla de r,x, rotada 180° respecto del centro, porque
+  Γ(y) = −Γ(z) cuando y=1/z (normalizados) — la misma propiedad que
+  ya usa matchSingleStub/matchDoubleStub para pasar entre el plano de
+  impedancia y el de admitancia, aplicada ahora también como rejilla
+  de fondo visible, no sólo como cálculo interno.
+- Checkbox "rejilla de admitancia" arriba de la carta.
+
+4) ANILLOS DE ÁNGULO Y DE LONGITUD DE ONDA (WTG / WTL)
+- Anillo de ángulo de Γ en grados (0° en circuito abierto, ±180° en
+  cortocircuito), reemplazando las simples marcas de 30° que tenía la
+  v1.11.
+- Dos anillos nuevos de longitud de onda: WTG (hacia el generador,
+  sentido horario) y WTL (hacia la carga, sentido antihorario), cada
+  uno con su color propio y sin superponerse entre sí ni con las
+  etiquetas de CC/CA (se omiten los valores 0.00λ/0.25λ/0.50λ de cada
+  anillo, porque coinciden exactamente con puntos ya rotulados).
+
+5) TIRA DE PARÁMETROS A ESCALA RADIAL
+- Debajo de la carta: ROE, pérdida de retorno (dB), |Γ|, pérdida por
+  desadaptación (dB) y transmisión (P), las cinco alineadas por el
+  mismo valor de |Γ| en 0..1 — igual criterio que el artefacto
+  standalone, adaptado al ancho disponible del panel.
+
+6) MODO IMPRESIÓN
+- Checkbox que cambia la carta a una paleta clara apta para papel,
+  con alcance limitado a la propia carta (no al resto de la app).
+
+7) TODO LO YA EXISTENTE EN LA CARTA SE CONSERVA SIN TOCAR SU LÓGICA
+- El punto de carga (L), el punto de entrada (i), el círculo de |ρᵥ|
+  constante, la trayectoria de acoplamiento con stubs y la
+  comparación de las dos soluciones siguen exactamente igual: siguen
+  usando las mismas variables (toX, toY, rho, uL, vL, zHatLraw,
+  zHatIraw) que ya tenían, ahora evaluadas sobre un cx/cy/R más
+  grandes para dejarle lugar a los anillos nuevos. No hizo falta
+  tocar el motor de acoplamiento de stubs: como todo ese código ya
+  llamaba a toX()/toY() en vez de usar coordenadas fijas, se adaptó
+  solo al agrandar la carta.
+- Se reutilizaron las funciones matemáticas ya existentes en el
+  simulador (zToGamma, admittanceToGamma, impedanceAt) en lugar de
+  reimplementar las del artefacto standalone, para no duplicar la
+  fuente de verdad del proyecto.
+
+BUG REAL propio, encontrado y corregido antes de entregar: al portar
+la etiqueta de conductancia se usó `continue` dentro de un
+`rVals.forEach(...)` para saltear g=1 (que coincide con r=1 y ya
+tiene rótulo). `continue` no es válido dentro de un callback de
+forEach —sólo dentro de un bucle real (for/while)— y arrojaba
+"Illegal continue statement" al cargar la página. Se cambió por
+`return`, que es el equivalente correcto para "saltear esta
+iteración" dentro de un forEach.
+
+BUG PREEXISTENTE, no introducido por este cambio pero detectado y
+corregido en el camino: el archivo nunca tuvo <!DOCTYPE html>, <head>
+ni <meta charset>, sino que arrancaba directo en <style>. Sin una
+declaración explícita de codificación, el navegador tiene que
+adivinarla a partir del contenido, y esa heurística es sensible a
+cambios tempranos en el archivo: al modificar el CSS de la carta de
+Smith (que está cerca del principio del archivo), Chromium empezó a
+interpretar todo el texto como si fuera Latin-1 en vez de UTF-8,
+mostrando mojibake ("lÃneas" en vez de "líneas") en toda la app — no
+sólo en la carta. Se confirmó comparando el archivo original sin
+tocar (que por suerte caía del lado correcto de la heurística) contra
+la versión editada (que caía del lado incorrecto) en el mismo
+navegador. Se agregó <!DOCTYPE html>, <html lang="es">, <head> y
+<meta charset="UTF-8"> explícitos al principio del archivo, y se
+cerró el <head>/<body> en el lugar correspondiente. Con esto la
+codificación queda fija independientemente de qué tan temprano en el
+archivo aparezca el primer carácter no-ASCII.
+
+VALIDACIÓN: no se pudo usar wkhtmltoimage (el motor QtWebKit que se
+venía usando para las capturas de este changelog es demasiado viejo
+para el JavaScript moderno de este archivo — se confirmó que también
+falla, de la misma manera, contra la v1.13 original sin modificar, o
+sea que es una limitación de la herramienta de captura y no del
+simulador). En su lugar:
+- Se cargó el archivo completo en jsdom (con el paquete `canvas` para
+  soportar el gráfico 2D de la pestaña 1) y se ejecutó drawSmithChart()
+  de verdad, extrayendo el SVG real generado. Se verificó que los 13
+  círculos de resistencia caen en las coordenadas exactas que predice
+  r/(1+r) y 1/(1+r); que la rejilla de admitancia aparece
+  correctamente reflejada (mismo radio, centro con el signo invertido);
+  que el SVG resultante es XML válido; y que no se dispara ningún
+  error de consola.
+- Se repitió la misma prueba con el acoplamiento de 2 stubs en
+  paralelo y la comparación de ambas soluciones activados —el camino
+  de código más complejo de la carta— sin errores.
+- Se confirmó visualmente con Playwright (Chromium real): la rejilla,
+  los anillos WTG/WTL, la tira de parámetros y el modo impresión se
+  ven como se esperaba, sin solapamientos importantes de texto.
+
+================================================================
+Notas generales de arquitectura (vigentes desde v1.2 en adelante)
+================================================================
+- Todas las etapas comparten un único motor de física: L,C,R,G →
+  γ,Z₀ → ρ,Z_i → stub. Cambiar geometría, material, frecuencia,
+  longitud o carga se propaga en vivo a través de todas las etapas.
+- Separación estricta entre render() (reconstruye elementos del DOM,
+  sólo cuando cambia la estructura) y updateAll()/refreshLoad()/
+  refreshStub() (recalculan y redibujan sin tocar el DOM de los
+  controles), para que ningún slider se interrumpa mientras se
+  arrastra.
+- Todas las animaciones usan variables compartidas a nivel de módulo
+  (phys, loadPhys, stubPhys) actualizadas en cada input y leídas
+  cuadro a cuadro por loops de requestAnimationFrame independientes,
+  sin necesidad de reiniciarse.
+- Desde v1.14, la carta de Smith sigue además el principio de "una
+  sola fuente de verdad matemática": cualquier posición que se dibuje
+  sobre la carta (grilla de r/x, grilla de g/b, etiquetas, marcadores
+  de carga/entrada, trayectoria de acoplamiento) se calcula con las
+  mismas funciones zToGamma/admittanceToGamma/impedanceAt ya
+  existentes, nunca con una fórmula derivada a mano por separado para
+  cada caso nuevo.
+
+================================================================
+v1.15 — Etapa 9: pérdidas, eficiencia (2.14) y carta de Smith con
+        pérdidas (2.15)
+================================================================
+archivo: simulador-lineas-v1.15.html
+(basado en las secciones 2.14 y 2.15 del libro, páginas 122-135)
+
+- Nueva pestaña "9 · Pérdidas y eficiencia": ROE(z) desde el generador
+  hasta la carga (ec. 2-84, decrece hacia el generador cuando hay
+  pérdidas), potencia de entrada (Etapa 6) y de carga (calculada
+  invirtiendo la ec. 2-65 con V(z=l),I(z=l) de la Etapa 7 — reutiliza
+  el pipeline existente, no duplica ningún cálculo), eficiencia real
+  η=Pcarga/Pentrada, y pérdidas de retorno RL=-20log|ρL| (ec. 2-90).
+- Se aclaró explícitamente una distinción que el libro no separa bien:
+  la η "real" (con tensiones/corrientes totales en cada extremo) da
+  100% en una línea IDEAL sin importar el desacople —por conservación
+  de energía, lo que no se absorbe en la carga rebota, no se destruye—
+  mientras que la fórmula del libro (ec. 2-89, función sólo del VSWR)
+  mide algo más angosto: qué fracción de la onda incidente se refleja
+  en la carga. Se muestran ambas, sin insinuar que deban coincidir
+  (versión anterior de este mismo panel sí lo insinuaba — se corrigió
+  antes de publicar, detectado al probar con "línea ideal" activada:
+  daba η=100% pero el texto decía que debía "coincidir" con 94.2%).
+- Carta de Smith con pérdidas (2.15): se agregó directamente a la
+  carta de la Etapa 8 (no se duplicó en una pestaña aparte) un tercer
+  punto "E" — la entrada REAL con pérdidas: mismo ángulo que el punto
+  "i" ya existente (β no cambia con las pérdidas), pero con el radio
+  reducido por e^(−2αl) (ec. 2-83/2-91): con pérdidas la trayectoria
+  deja de ser un círculo y se vuelve una espiral hacia el centro. "i"
+  queda re-etiquetado como la construcción auxiliar sin pérdidas
+  (equivalente al punto B' del ejercicio 2-27 del libro); "E" es el
+  que coincide con la Zi real de la Etapa 4. Verificado algebraicamente
+  (E es exactamente loadPhys.rhoExp, ya usado en otras etapas) y
+  numéricamente vía Playwright (207.4 Ω calculado desde E vs 207.22 Ω
+  de la Etapa 4, la diferencia es sólo redondeo de 2 decimales en
+  pantalla). Con "línea ideal" activada, E e i coinciden exactamente.
+- Se integró con las mejoras propias que el usuario ya le había hecho
+  a la Etapa 8 en su copia (tema de color CSS por variables --sm-*,
+  franja de parámetros radiales, modo impresión) en vez de pisarlas:
+  se agregó sólo la variable --sm-e (en ambos temas, oscuro y claro)
+  y el punto E respeta el resto del esquema existente sin tocarlo.
+
+================================================================
+v1.16 — Transformador de λ/4, cierra la sección 2.16
+================================================================
+archivo: simulador-lineas-v1.16.html
+(basado en la sección 2.16.1 del libro, páginas 112-118)
+
+- El panel de acoplamiento de la Etapa 8 ahora tiene un selector de
+  método: "Stub(s)" (lo ya existente) o "Transformador λ/4" (nuevo).
+  Mismo checkbox "diseñar acoplamiento", mismos resultados/detalle/
+  esquemático compartidos, sólo cambia la técnica.
+- Motor: se rota la carga (mismo β de siempre — la carta asume línea
+  sin pérdidas, igual que el resto de esta etapa) hasta el primer
+  punto donde la impedancia es puramente real (ec. 2-100) — hay dos
+  por vuelta, a 0° (máximo de tensión, ZB=Z0·VSWR) y a 180° (mínimo,
+  ZB=Z0/VSWR); el usuario elige cuál. Ahí Za=√(Z0·ZB) (ec. 2-99/2-101)
+  es la impedancia característica que necesita el tramo de λ/4.
+- Si la carga ya es real, la fórmula general da la=0 automáticamente
+  (no hizo falta un caso especial aparte: rotar 0° hasta un punto que
+  ya está a 0° simplemente da rotación cero).
+- Se agregó al gráfico: el punto B (máximo o mínimo elegido) y el arco
+  de rotación desde la carga, en el mismo color nuevo --sm-e usado
+  para el punto E de la Etapa 9 (ambos representan "el valor real que
+  importa", conceptualmente emparentados).
+- VALIDACIÓN contra el Ejercicio 2-30 del libro (Z0=50Ω, ZL=80Ω, carga
+  real): da exactamente Za=63.25Ω, la=0.000λ. Con carga compleja
+  (ZL=50+j20Ω) se verificaron además dos identidades algebraicas que
+  debían cumplirse si el cálculo es correcto: ZB₁·ZB₂=Z0² (74.40×33.60
+  ≈2500=50²) y la₂−la₁=0.25λ exactos (máximo y mínimo de tensión están
+  siempre a un cuarto de longitud de onda de distancia) — ambas
+  coincidieron con precisión numérica.
+- Probado con Playwright en los 4 modos de carga (acoplada, corto,
+  abierto, compleja) y las 2 soluciones de cada una, sin errores.
+
+================================================================
+v1.17 — Etapa 10: resonancia, factor Q y cavidades resonantes
+================================================================
+archivo: simulador-lineas-v1.17.html
+(basado en la sección 2.17 del libro, páginas 201-206)
+
+- Nueva pestaña "10 · Resonancia y Q", último tramo del capítulo.
+  Reutiliza la terminación de la Etapa 5 (corto/abierto) en vez de
+  duplicar el control — corto ≡ RLC paralelo (fig. 2-47b, alta Z en
+  resonancia); abierto ≡ RLC serie (fig. 2-47a, baja Z), mismas
+  longitudes de línea, comportamiento dual.
+- Selector n=1,3,5 (múltiplos impares de λ/4). Al elegir n se escribe
+  directamente state.stubLenFrac=n·25, la MISMA variable que ya usa
+  el slider de longitud de la Etapa 5 — quedan sincronizadas por
+  compartir estado, no por duplicar el cálculo.
+- Q=β/(2α) (ec. 2-114), calculado con el α,β reales de la línea
+  (Etapa 2) — a diferencia del resto de esta sección del simulador
+  (stubs, transformador λ/4, carta de Smith), que asumen línea sin
+  pérdidas para las longitudes, acá el objetivo es explícitamente
+  medir el efecto de las pérdidas, así que se usa γ=α+jβ completo.
+  Zi en resonancia se calcula con la fórmula exacta Zi=Z0·tanh(γl)
+  (corto) o Z0/tanh(γl) (abierto) — no con tan/cot simplificado, que
+  divergería a infinito en vez de dar el pico finito real.
+- Gráfico |Zi(f)| barriendo frecuencia alrededor de f0 a longitud
+  física FIJA (la resonante a la frecuencia actual), reutilizando el
+  mismo patrón de barrido de frecuencia que ya usan otros gráficos
+  (computeBifilar/Coaxial/Placas + secondaryParams en un loop, nueva
+  función physAtFreq(f) reutilizable). Reproduce la curva típica de
+  la fig. 2-49 del libro; el ancho de la ventana de barrido se ajusta
+  según Q (más angosta cuanto mayor el Q, si no la resonancia ni se
+  nota en un barrido lineal).
+- VALIDACIÓN: la fórmula Q=β/(2α) se contrastó con los propios α,β ya
+  mostrados en la Etapa 2 (2.034e-4/(2×1.8158e-5)=5.6, coincide
+  exacto). Se confirmó que Q NO depende de n (1.32kΩ/461Ω/303Ω de Zi
+  decreciente para n=1,3,5, pero Q=5.6 fijo en los tres — tal como
+  predice la ec. 2-114, que no tiene n). Se verificó además la
+  identidad Zi,corto·Zi,abierto=Z0² (tanh·coth=1 siempre): 184.32²≈
+  33974 vs 34056 calculado — la pequeña diferencia es sólo redondeo
+  de 2 decimales en pantalla, no error de cálculo.
+
+Con esta etapa quedan cubiertas las secciones 2.9 a 2.17 completas
+(2.18, banco de problemas, se dejó fuera de alcance por decisión
+explícita del usuario).
+
+================================================================
+v1.18 — Migración a arquitectura multiarchivo (sin cambios de física)
+================================================================
+archivo: index.html + assets/*.js
+
+- Se divide el <script> único (~2480 líneas) de la v1.17 en 9 módulos
+  dentro de assets/, agrupados por responsabilidad, para poder testear
+  cada bloque por separado sin tocar el resto:
+  · core-data.js — constantes físicas, tablas de materiales, estado
+    global, utilidades de formato (frecuencia, notación ingenieril).
+  · physics.js — parámetros primarios L/C/R/G por geometría, diseño
+    inverso de geometría desde Z0 objetivo, álgebra compleja y
+    parámetros secundarios (γ, Z0, vp).
+  · ui-core.js — geometría, materiales, slider de frecuencia y carga
+    Z_L (Etapa 4).
+  · ui-stub-resonance.js — stub sin pérdidas (Etapa 5) y resonancia /
+    factor Q (Etapa 10).
+  · ui-generator-abcd.js — generador Vg/Zg (Etapa 6), matriz ABCD y
+    V(z)/I(z) (Etapa 7), pérdidas y eficiencia (Etapa 9).
+  · smith-chart.js — carta de Smith (Etapa 8): acoplamiento con
+    stubs, transformador de λ/4 y dibujo de la carta.
+  · ui-wave-dims.js — animación de onda (Etapa 3), campos de
+    dimensiones, bloqueo de Z0 objetivo, diagrama de sección
+    transversal y fórmulas.
+  · charts.js — gráficos L/C/R/G vs f, gráfico secundario y
+    animación de onda v(z,t)/i(z,t).
+  · main.js — render principal (updateAll/render), listeners
+    globales y navegación por pestañas.
+- Los módulos se cargan como <script> clásicos (no ES modules) en el
+  mismo orden en que aparecían las secciones dentro del IIFE original,
+  justo antes de </body>, igual que antes. Se quitó únicamente el
+  wrapper `(function(){ ... })();`: las declaraciones de nivel
+  superior (let/const/function) siguen compartiendo un único ámbito
+  léxico global entre archivos — comportamiento estándar del
+  navegador para múltiples <script> en el mismo documento — por lo que
+  ninguna función ni variable cambió de nombre, orden de ejecución ni
+  lógica interna. HTML y CSS permanecen intactos en index.html.
+- Se quita el rótulo de etapa "Etapa 10 · Resonancia, factor Q y
+  cavidades" de la cabecera (ya no aportaba información nueva junto
+  al número de versión). El resto de la Etapa 10 (pestaña, cálculos,
+  gráfico) no se modifica.
+- Se actualiza el número de versión visible a v1.18.
+
+================================================================
+v1.19 — Testeo exhaustivo + mejoras de UI + 8 correcciones
+================================================================
+archivos: index.html + assets/core-data.js, ui-core.js,
+          ui-wave-dims.js, ui-stub-resonance.js, ui-generator-abcd.js,
+          smith-chart.js
+
+Se realizó un testeo exhaustivo de la v1.18 en 11 bloques ordenados
+(integridad de la migración, y las 10 etapas una por una), usando
+Chromium headless (Playwright) para ejecutar la app real en cada
+verificación — no sólo lectura de código — y contrastando resultados
+contra cálculos independientes en Python. Se encontraron y corrigieron
+8 problemas. Se agregaron además 2 mejoras de UI pedidas aparte.
+
+--- mejoras de UI (pedidas por el usuario, no son bugs) ---
+
+- Carta de Smith (Etapa 8): nuevo checkbox "escalas auxiliares" que
+  permite ocultar/mostrar a voluntad la tira de escalas radiales bajo
+  la carta (ROE, pérd. retorno, |Γ|, pérd. desadapt., transmisión),
+  con el mismo patrón que el checkbox ya existente de rejilla de
+  admitancia (nuevo state.smithShowScales, wiring en smith-chart.js).
+  No toca el dibujo de la carta en sí.
+- Barra de pestañas: se reagrupan las 9 pestañas en 4 bloques
+  temáticos con subtítulo, en vez de una sola fila que cortaba
+  desparejo (7 arriba, 2 abajo): "Fundamentos" (1,2) · "Onda, carga y
+  circuito completo" (3-4,6,7) · "Acoplamiento de impedancias" (5,8)
+  · "Pérdidas y resonancia" (9,10). Cambio puramente de posición
+  visual de los <button>: switchTab() navega por el atributo
+  data-tab, no por orden en el DOM, así que no se tocó absolutamente
+  nada del contenido, lógica o numeración de ninguna pestaña —
+  la Carta de Smith en particular queda con su panel 100% intacto.
+
+--- correcciones de bugs encontrados en el testeo ---
+
+1) [ALTA] Frecuencia por defecto no reproducía el Ejercicio 2-2.
+   El comentario original decía "freqSliderVal:20 // maps to 1kHz",
+   pero ese valor quedó desactualizado desde que se extendió el techo
+   de frecuencia de 900 GHz a 110 GHz (ver v1.2): con el mapeo
+   logarítmico actual, slider=20 corresponde a 6.43 kHz, no 1 kHz.
+   No era sólo una etiqueta incorrecta: a 6.43 kHz el bifilar por
+   defecto (a=1mm, cobre) ya cae en régimen de ALTA frecuencia
+   (δ=0.82mm < a), mientras que a 1 kHz (el valor real del ejercicio)
+   cae en BAJA frecuencia (δ=2.09mm > a) — el simulador usaba la
+   fórmula de L y R equivocada por defecto (L y R difieren ~11% y
+   ~39% entre ambos regímenes), rompiendo la validación contra el
+   libro que el propio v1.0 promete.
+   Fix: freqSliderVal recalibrado a 11.06 (da f=999.95 Hz, prácticamente
+   exacto). Se afinó además el step del slider de 0.5 a 0.01 para
+   poder alcanzar ese valor con precisión (mejora general de control,
+   sin otro efecto).
+   VALIDACIÓN: freqVal muestra ahora "1000 Hz" exacto y regimeBadge
+   "Baja frecuencia" en el estado por defecto.
+
+2) [MENOR] Redacción de la nota de diseño inverso de geometría
+   (Z0-lock, Etapa 1) subestimaba la magnitud real de la diferencia.
+   Decía siempre "R y G alcanzan a mover UN POCO el Z0 complejo real",
+   sin importar si la diferencia real era 1.9% (coaxial) o 9.4%
+   (bifilar) — tras corregir el bug #1, con el nuevo default de 1kHz
+   estas diferencias son aún mayores (166.6% y 49.4%).
+   Fix: la palabra que describe la magnitud ahora escala con el
+   porcentaje real ("apenas" <2%, "un poco" 2-5%, "de forma
+   apreciable" ≥5%), y para diferencias grandes se agrega una
+   sugerencia concreta ("subir la frecuencia acerca el Z0 real al
+   ideal"). El umbral <0.5% ("prácticamente igual") no se tocó.
+   VALIDACIÓN: probado en bifilar/coaxial a la frecuencia por defecto
+   y barriendo la frecuencia hasta el rango de "prácticamente igual".
+
+3) [MEDIA-ALTA] |ρ|>1 posible con Z0 complejo, sin explicación en la
+   UI, y con un efecto colateral peor en la Etapa 9: cuando la carga
+   personalizada tiene baja resistencia y alta reactancia (ej. R_L=0,
+   X_L=+300Ω) junto con una línea con pérdidas (Z0 complejo), el
+   coeficiente de reflexión puede superar 1 en magnitud (comprobado
+   |ρ|=1.72 en un caso de prueba) — esto es física real y válida (no
+   viola conservación de energía: Z0 complejo lo permite), pero un
+   estudiante lo puede leer como un bug del simulador. Peor: en la
+   Etapa 9, la fórmula RL=-20·log10(|ρ|) daba entonces un número
+   NEGATIVO (ej. "-0.69 dB"), sin lectura convencional.
+   Fix: (a) nueva nota explicativa en la Etapa 4, visible sólo cuando
+   |ρ|≥1, que aclara que es efecto de Z0 complejo y no un error; (b)
+   en la Etapa 9, RL ya no muestra el número negativo — se muestra
+   "—" acompañado de una nota que explica por qué (fórmula RL sólo
+   definida para |ρ|≤1).
+   VALIDACIÓN: probado con R_L=0Ω, X_L=+300Ω (|ρ|=1.723, VSWR="∞",
+   RL="—" con nota) y confirmado que la nota desaparece con carga
+   acoplada (|ρ|<1).
+
+4) [MEDIA] Signo de reactancia incorrecto en el extremo l=0 del stub
+   abierto (Etapa 5). Al acercarse a longitud cero por el único lado
+   físicamente alcanzable (l→0+), el límite de -Z0·cot(βl) es
+   CAPACITIVO (-∞), pero el caso especial que evita la división por
+   cero exacta en tan(βl)≈0 tenía el signo invertido y mostraba
+   INDUCTIVO — un salto de signo discontinuo justo en el extremo del
+   slider, contradiciendo los valores vecinos (frac=1,2,3, todos
+   correctamente capacitivos).
+   Fix: se invirtió el signo de la rama especial en
+   ui-stub-resonance.js (era c>=0?1e9:-1e9, ahora c>=0?-1e9:1e9).
+   VALIDACIÓN: frac=0 muestra ahora "Reactancia CAPACITIVA −j5777.24",
+   coherente con frac=1,2,3.
+
+5) [MEDIA-ALTA] Fórmula de potencia disponible ideal (Etapa 6,
+   Pi/Pi,ideal) asumía Z0 real. Con Z0 complejo (como es siempre en
+   este simulador, por las pérdidas de la línea), la fórmula anterior
+   PiIdeal=Vg²/(8|Z0|) hacía que el cociente Pi/PiIdeal nunca llegara
+   a 100% ni en el caso teóricamente perfecto Zg=Z0=ZL (daba
+   exactamente cos(∠Z0), comprobado 99.6%=cos(-5.089°) en un caso de
+   prueba) — socavando el punto pedagógico central de esa sección.
+   Fix: PiIdeal ahora es Vg²/8 · Re(Z0)/|Z0|², la expresión exacta de
+   la potencia entregada cuando Zg=Z0=ZL con Z0 complejo (se deduce de
+   Vi=Vg/2, Ii=Vi/Z0, Pi=½Re(Vi·Ii*)).
+   VALIDACIÓN: con Zg=Z0=ZL, el ratio ahora da 100.0% exacto. Probado
+   también con carga desacoplada (ratio=55.8%, coherente con el nuevo
+   Pi=22.281mW).
+
+6) [BAJA, caso extremo] Combinaciones muy extremas de parámetros
+   (línea de 100km + peor conductor/dieléctrico de la tabla + 110GHz,
+   los tres al máximo simultáneamente) hacían que αl≈5.5 millones,
+   desbordando cosh/sinh a Infinity en punto flotante y mostrando
+   literalmente "Infinity + jInfinity", "NaN" y "discrepancia NaN%" en
+   las Etapas 7 y 9 — sin romper la app (no había errores de consola),
+   pero con una salida confusa y sin explicación.
+   Fix: no se tocó la fórmula cosh/sinh en sí (ya validada exacta para
+   el rango normal, con αl hasta ~2.9 probado). Se agregó una
+   detección de desborde (!isFinite en cosh/sinh) que, sólo en ese
+   caso, reemplaza los valores crudos por un mensaje claro ("línea con
+   pérdidas extremas — αl demasiado grande para representar") tanto en
+   la Etapa 7 como en la Etapa 9 (que depende de la primera).
+   VALIDACIÓN: probado el caso extremo original (100km, peor material,
+   110GHz) — ahora muestra el mensaje explicativo en vez de NaN/
+   Infinity. Se confirmó también que un caso normal (cobre,
+   polietileno, 1kHz) sigue mostrando "✓ coincide con la Etapa 4"
+   sin cambios.
+
+7) [Etapa 10] Pico de la curva |Zi(f)| desalineado de la frecuencia
+   etiquetada f0 — se agravó mucho al corregir el bug #1: con el
+   nuevo default de 1kHz (antes 6.43kHz), la diferencia entre la β
+   real (con pérdidas) y la β sin pérdidas usada para definir la
+   longitud del stub resonante subió de 0.4% a 22.2%, y el pico
+   verdadero pasó de estar ~4.5% del ancho de banda corrido a estar
+   un 35% de f0 por debajo — ya no era un detalle menor.
+   Causa raíz: lRes = n·0.25·phys.lambdaLL usaba la λ SIN pérdidas,
+   pero la curva se calcula barriendo con la β REAL (con pérdidas) —
+   ambas β sólo coinciden en el límite sin pérdidas.
+   Fix: lRes ahora usa phys.lambda (la λ real, =2π/phys.beta, ya
+   calculada con la misma β que gobierna la curva) en vez de
+   phys.lambdaLL. Esto no toca cómo Etapa 5/8 usan lambdaLL para sus
+   propios sliders de longitud (uso general/cualitativo, sin la
+   afirmación cuantitativa de "esta es la frecuencia resonante" que sí
+   hace la Etapa 10).
+   VALIDACIÓN: β(f0)·lRes/(π/2) da 1.0 exacto tras el fix (antes daba
+   1.003989 a 6.43kHz, o peor a 1kHz). El pico global barriendo un
+   rango amplio de frecuencia pasó de estar a -35% de f0 a sólo -8% —
+   el residuo restante es corrimiento de pico por bajo Q (Q=0.87 a
+   1kHz con esta línea, efecto real de resonador amortiguado, análogo
+   al corrimiento de pico en un RLC serie/paralelo de Q bajo) y no es
+   corregible sin falsear la física: no se tocó más.
+
+8) [BAJA] Typo en la Carta de Smith (Etapa 8): la tarjeta "Paralelo
+   (shunt)" decía "ec. 2.16.2" (mezclando el formato de ecuación, que
+   usa guion en toda la app, con un número de sección, que usa
+   puntos) — el mismo número aparece correctamente como "sec. 2.16.2"
+   dos líneas más arriba, en la tarjeta "Stub(s)".
+   Fix: corregido a "sec. 2.16.2".
+
+--- regresión ---
+Tras las 8 correcciones combinadas se repitió la batería completa del
+testeo: navegación de las 9 pestañas sin errores de consola, el
+autochequeo interno de la Etapa 7 (ZL recuperada vía ABCD ✓ coincide
+con la Etapa 4), y la identidad Zi,corto·Zi,abierto=Z0² de la Etapa 10
+para n=1,3,5 en ambos modos — todo se mantiene exacto (Q=0.9 fijo,
+independiente de n, con el nuevo default de 1kHz).
+
+- Se actualiza el número de versión visible a v1.19.
+
+================================================================
+v1.20 — Carta de Smith (reubicación de leyenda), separación de
+        CSS, tipografías autohospedadas, tests de regresión y
+        estado compartible por URL
+================================================================
+archivos: index.html + assets/smith-chart.js, main.js
+          + nuevos: assets/styles.css, assets/fonts/*,
+            assets/state-share.js, tests/*
+
+1) [Carta de Smith, Etapa 8] Reubicación de la leyenda "● L / ● E /
+   ● i" (r,x exactos de carga, entrada auxiliar sin pérdidas y
+   entrada real con pérdidas) pedida por el usuario. Antes se
+   dibujaba siempre, pegada al borde inferior de la carta
+   (cy+R+24/+38), sin relación con el estado del checkbox "escalas
+   auxiliares".
+   Cambio: los tres textos bajan a la misma altura donde cae la fila
+   de |Γ| de la tira de escalas radiales (cy+R+52+2·34, la misma
+   coordenada que ya usa drawParamStrip() para esa fila) y sólo se
+   dibujan cuando la tira de escalas está OCULTA
+   (!state.smithShowScales) — mutuamente excluyentes con ella, así
+   el espacio bajo la carta muestra siempre una sola cosa a la vez y
+   nunca las dos superpuestas. No se tocó ningún otro elemento de la
+   carta (grilla, puntos L/i/E sobre la carta, círculos ROE, líneas
+   de acoplamiento, tira de escalas en sí): sólo estos 3 <text>,
+   moviendo su coordenada `y` y agregando la condición de visibilidad.
+   VALIDACIÓN: con "escalas auxiliares" activado, el SVG contiene
+   "|Γ|" y no contiene "● L"/"● i"/"● E"; con el checkbox
+   desactivado, exactamente al revés. Se repitió además toda la
+   batería de interacción de la Etapa 8 (los 5 checkboxes, los 3
+   métodos de acoplamiento, 1/2 stubs, comparar soluciones, sliders
+   d₀/d₁₂ en sus extremos) y la navegación completa de las 9
+   pestañas: cero errores de consola, ningún otro elemento se movió.
+
+2) [Bajo riesgo / alto valor] CSS separado de index.html a
+   assets/styles.css. El bloque <style> (~750 líneas) era el único
+   bloque grande que no seguía el mismo criterio de separación por
+   responsabilidad que ya tiene el JS desde v1.18 (index.html +
+   assets/*.js). Se movió el contenido completo del <style> a
+   assets/styles.css sin modificar ninguna regla — sólo cambia el
+   archivo donde vive — y se reemplazó por
+   <link rel="stylesheet" href="assets/styles.css"> en index.html.
+
+3) [Bajo riesgo / alto valor] Tipografías autohospedadas
+   (assets/fonts/). Antes index.html cargaba Space Grotesk, Source
+   Serif 4 y JetBrains Mono con @import a fonts.googleapis.com: sin
+   conexión a internet (aula sin wifi, por ejemplo) la tipografía
+   propia del simulador fallaba en silencio y degradaba a la fuente
+   de respaldo del navegador. Se agregaron los .woff2 reales (subset
+   "latin", que cubre además tildes y ñ del español: U+0000-00FF) a
+   assets/fonts/, con sus @font-face en assets/fonts/fonts.css
+   (importado desde styles.css) y sus licencias SIL OFL en
+   assets/fonts/LICENSES/. El simulador ya no depende de ningún
+   recurso externo para verse con su tipografía propia.
+   VALIDACIÓN: navegación completa de las 9 pestañas con
+   requestfailed=[] (cero solicitudes de red fallidas), contra el
+   403 que se veía antes al no poder alcanzar fonts.googleapis.com
+   en un entorno sin ese dominio habilitado.
+
+4) [Bajo riesgo / alto valor] Script de regresión automatizado
+   (tests/regression.mjs + tests/README.md + tests/package.json).
+   Hasta ahora, cada corrección se validaba a mano contra el libro o
+   con un script aparte que no quedaba guardado en el repositorio —
+   nada evitaba que un cambio futuro rompiera en silencio un
+   ejercicio ya resuelto en una sesión anterior. El nuevo script abre
+   index.html real en Chromium headless (Playwright) y llama a las
+   mismas funciones globales que usa la UI (render(), computeAll(),
+   matchSingleStub(), matchQuarterWave(), etc.) para verificar 16
+   casos: el Ejercicio 2-2 (default, 1kHz/baja frecuencia), las 6
+   correcciones documentadas en v1.19 (signo del stub abierto en
+   l=0, potencia disponible con Z0 complejo, guarda de overflow en
+   αl extremo), la identidad Zi,corto·Zi,abierto=Z0² en resonancia
+   (n=1,3,5), el autochequeo ABCD en 4 configuraciones de carga, el
+   Ejercicio 2-30 (transformador λ/4) y el Ejercicio 2-36 (stub
+   simple), la reubicación de leyenda de este mismo v1.20 (punto 1)
+   y el estado compartible por URL (punto 5). Se corre con
+   `node tests/regression.mjs`; instrucciones completas en
+   tests/README.md.
+   VALIDACIÓN: 16/16 pruebas pasan sobre esta versión.
+
+5) [De la lista de mejoras para v2, adelantado a v1.20 a pedido]
+   Estado compartible por URL (assets/state-share.js). Nuevo botón
+   "🔗 Copiar link de esta configuración" en el header: codifica el
+   objeto `state` completo (geometría, dimensiones, material,
+   frecuencia, carga, generador, acoplamiento, opciones de la carta
+   de Smith, etc.) en base64 dentro de un parámetro de query string
+   (?s=...), y lo copia al portapapeles (con un cuadro de respaldo
+   para seleccionar y copiar a mano si el navegador no expone
+   Clipboard API, por ejemplo al abrir el archivo como file://). Al
+   abrir un link con ese parámetro, el estado se decodifica y se
+   mezcla sobre los valores por defecto ANTES de que cualquier
+   control arme su valor inicial (el script se carga justo después
+   de core-data.js y antes de ui-core.js), y las claves desconocidas
+   se ignoran en silencio (compatibilidad con links de otras
+   versiones). Pensado para mandar a un alumno un caso puntual, o
+   guardar configuraciones armadas para un examen.
+   VALIDACIÓN: se cambiaron geometría/carga/checkboxes desde la UI,
+   se copió el link, se abrió en una pestaña nueva y se comparó el
+   `state` resultante contra el original — idéntico byte a byte
+   (JSON.stringify igual), UI reconstruida igual (tarjeta de
+   geometría activa, sliders con los valores correctos), cero
+   errores de consola.
+
+--- regresión ---
+Se corrió tests/regression.mjs completo (16/16 OK) y se repitió la
+navegación de las 9 pestañas sin errores de consola.
+
+- Se actualiza el número de versión visible a v1.20.
+
+================================================================
+v1.21 — Panel de tests en modo desarrollador (modelado en
+        Sim_MatyEns)
+================================================================
+archivos: index.html + assets/main.js, core-data.js, styles.css
+          + nuevo: assets/tests.js
+
+A pedido del usuario, se agrega al simulador la misma arquitectura de
+"panel de tests escondible" que ya tiene el Sim_MatyEns (tomado como
+modelo — no se copiaron sus tests, que son de otro dominio, sólo el
+mecanismo de mostrar/ocultar y de carga diferida).
+
+- Badge de versión (header) ahora dispara handleVerBadgeClick(): 5
+  clicks en menos de 2 segundos revelan un botón "🧪 Tests", oculto
+  por defecto (display:none) — nadie que abra el simulador para
+  estudiar necesita verlo ni notarlo.
+- Ese botón abre un panel nuevo al pie de la página (#testPanel, en
+  index.html) con resumen, grid de resultados por test y un log de
+  texto, con los mismos elementos que Sim_MatyEns (testGrid/testLog/
+  testSummary/tpBadge) pero con la paleta propia del simulador
+  (assets/styles.css: nuevas variables --success/--danger y bloque
+  ".test-panel"/".test-card"/etc. al final del archivo).
+- El contenido real (testSuite + la versión final de runAllTests())
+  vive en el archivo NUEVO assets/tests.js, que NO se agrega a la
+  lista de <script> de index.html — no se descarga ni se ejecuta en
+  el arranque normal de la página. runAllTests() en main.js actúa de
+  "loader": la primera vez que se llama inyecta
+  <script src="assets/tests.js"> dinámicamente y, apenas termina de
+  cargar, se vuelve a llamar a sí misma — para entonces tests.js ya
+  la redefinió con la versión real, así que esa segunda llamada sí
+  corre la suite (mismo patrón que el FIX v2.8 de Sim_MatyEns, que
+  documenta por qué el callback ingenuo no funciona: se evalúa antes
+  de que el script termine de cargar).
+- 13 tests, adaptados de los 16 casos de tests/regression.mjs (v1.20)
+  al formato in-browser: Ejercicio 2-2, signo del stub abierto en
+  l=0, potencia disponible con Z0 complejo, guarda de overflow en αl
+  extremo, autochequeo ABCD (2 cargas), Ejercicios 2-30 y 2-36, la
+  leyenda de la carta de Smith y el estado por URL de v1.20 (puntos
+  1 y 5), la identidad Zi,corto·Zi,abierto=Z0² (n=1,3) y un chequeo
+  general de que las 9 pestañas activan su panel. No se portaron los
+  4 casos restantes de regression.mjs por redundancia razonable (ej.
+  probar la misma identidad para n=5 además de n=1,3, o el mismo
+  autochequeo ABCD en una 3ra/4ta carga) — el script de Node sigue
+  siendo la referencia más exhaustiva para quien edite el código
+  fuera del navegador.
+- Cada test que necesita un `state` puntual usa un helper nuevo,
+  withState(cambios, fn) (en tests.js): aplica los cambios sobre el
+  estado actual reutilizando mergeStateFromURL() (ya definida en
+  state-share.js, v1.20), corre el test, y SIEMPRE restaura el
+  estado exacto de antes al terminar (try/finally) — así correr la
+  suite nunca deja al usuario con la app en una configuración
+  distinta a la que tenía antes de abrir el panel.
+- Se agrega DEFAULT_STATE_SNAPSHOT en core-data.js (copia congelada
+  del `state` por defecto, tomada antes de que state-share.js pueda
+  mezclarle encima un estado leído de la URL): usada por el test del
+  Ejercicio 2-2 para poder validarlo sin importar qué tenga puesto
+  la persona en la app en ese momento.
+  VALIDACIÓN: 5 clicks al badge revelan el botón; abrir el panel
+  corre la suite (13/13 OK); colapsar/expandir el panel y "Limpiar
+  log" funcionan; el `state` es idéntico byte a byte antes y después
+  de correr toda la suite; navegando la app entera SIN abrir el
+  panel, tests.js nunca se solicita por red (typeof testSuite es
+  undefined) — confirma que sigue sin agregar peso al arranque
+  normal. Se repitió además tests/regression.mjs completo (16/16 OK)
+  sobre el estado final de esta versión.
+
+- Se actualiza el número de versión visible a v1.21.
+
+================================================================
+v1.22 — Fix: autochequeo ABCD en circuito abierto (encontrado
+        por tests/regression.mjs)
+================================================================
+archivo: assets/ui-generator-abcd.js
+
+Al agregarse el caso 'open' (circuito abierto) al autochequeo ABCD
+del test de la Etapa 7 en tests/regression.mjs — hasta ahora excluido
+a propósito, ver v1.20 punto 4 — el test lo hizo fallar: con
+mismatch=558823860514% en vez de <1%. No era un caso de borde
+inventado por el test: reproducido a mano en la UI real, la Etapa 7
+mostraba "⚠ discrepancia 558823860514.5%" en circuito abierto, un
+caso perfectamente válido físicamente.
+
+CAUSA: la app representa "circuito abierto" con ZL=1e9Ω (proxy finito
+de infinito, ver ui-core.js). El autochequeo de la Etapa 7 recupera
+V(l) e I(l) por el camino de la matriz ABCD y arma
+ZLcheck=VLcheck/ILcheck para comparar contra ese ZL. Con circuito
+abierto, ILcheck da correctamente un valor físico ~0 A — pero
+dividir por esa corriente casi nula amplifica el ruido de punto
+flotante de VLcheck/ILcheck a un número sin sentido (del orden de
+1e18-1e19), que después se compara contra ZL=1e9 y da un mismatch
+gigantesco aunque el cálculo de fondo esté bien.
+
+FIX: cuando |ZLreal| es muy grande (>1e6Ω, el caso de circuito
+abierto), el chequeo deja de comparar impedancias (que exige dividir
+por la corriente casi nula) y compara directamente la corriente
+recuperada (ILcheck) contra una escala de corriente característica
+de la línea (|Vi|/|Z0|) — evita la división por (casi) cero en vez de
+intentar "arreglar" el resultado de una división ya contaminada. No
+se tocó la fórmula ABCD en sí (A,B,C,D,Vz,Iz,Zz), sólo el criterio de
+consistencia para este caso particular. Se agregó abcdPhys.openLike
+para que la UI (Etapa 7) también deje de mostrar el valor sin sentido
+de ZLcheck en este caso: en su lugar muestra la corriente IL
+recuperada (≈0, como corresponde), junto con el badge "✓ coincide"
+correcto.
+
+VALIDACIÓN: se agregó el caso 'open' a tests/regression.mjs (test de
+autochequeo ABCD) y a assets/tests.js (panel en modo desarrollador,
+nuevo test abcd_consistent_open) — 17/17 y 14/14 respectivamente. Se
+confirmó a mano en la UI real (Etapa 3 → carga "circuito abierto" →
+Etapa 7) que ahora muestra "IL recuperada ≈0A · ✓ coincide con la
+Etapa 4" en vez del número sin sentido. Se repitió además la
+navegación completa de las 9 pestañas y las demás combinaciones de
+carga/generador del autochequeo ABCD (adaptada, cortocircuito,
+custom resistiva, custom R+jX): cero errores de consola, cero
+regresiones.
+
+- Se actualiza el número de versión visible a v1.22.
+
